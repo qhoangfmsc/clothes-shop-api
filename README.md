@@ -23,13 +23,13 @@ yarn migration:run
 yarn dev
 ```
 
-API runs at `http://localhost:7000`. Swagger docs at `http://localhost:7000/api-docs`.
+API runs at `http://localhost:7001`. Swagger docs at `http://localhost:7001/api-docs`.
 
 ## Connect to Frontend
 
 In `clothes-shop/.env.local`:
 ```
-NEXT_PUBLIC_API_URL=http://localhost:7000
+NEXT_PUBLIC_API_URL=http://localhost:7001
 ```
 
 ## API Endpoints

@@ -185,7 +185,7 @@ node -e "console.log(Date.now())"
 ## Commands
 
 ```bash
-yarn start:dev        # Dev server (port 7001)
+yarn dev              # Dev server (port 7001)
 npx nest build        # Build
 npx tsc --noEmit      # Type check
 yarn lint             # Lint (biome: src + test)

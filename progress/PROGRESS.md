@@ -58,7 +58,7 @@ FE Integration    ░░░░░░░░░░░░░░░░░░░░  
 ## 🔲 Pending
 
 ### FE Integration
-- [ ] Test: set `NEXT_PUBLIC_API_URL=http://localhost:7000` in clothes-shop
+- [ ] Test: set `NEXT_PUBLIC_API_URL=http://localhost:7001` in clothes-shop
 - [ ] Verify all FE pages render correctly with real API
 - [ ] Remove FE mock API routes once confirmed
 
@@ -97,4 +97,4 @@ FE Integration    ░░░░░░░░░░░░░░░░░░░░  
 | Docs | Swagger |
 | Linter | Biome |
 | Build | SWC (via NestJS CLI) |
-| Port | 7000 (default) |
+| Port | 7001 (default) |
