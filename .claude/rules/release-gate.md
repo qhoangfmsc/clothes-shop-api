@@ -21,7 +21,7 @@
 | CI job `change` | mỗi PR | Đổi code mà không đổi test hoặc docs (trừ trailer miễn có lý do) | tự chạy |
 | CI job `flows` | mỗi PR / push main | Flow test trên Postgres thật + ratchet độ phủ endpoint | tự chạy |
 | CI job `boot` | mỗi PR / push main | Bản build **chạy được**: migrate từ DB trống, từ chối cấu hình production sai, `/health` ok, route admin 401 | tự chạy |
-| Workflow `post-deploy` | mỗi push vào `main` (sau khi Render deploy) | Bản mới không lên, `/health` đỏ, DB mất kết nối, route công khai lỗi, route admin để hở | tự chạy (cần biến repo `PRODUCTION_URL`, xem 4.4) |
+| Workflow `post-deploy` | khi `CI` xanh trên `main`: gọi Deploy Hook của Render rồi kiểm (bản mới lên) | Bản mới không lên, `/health` đỏ, DB mất kết nối, route công khai lỗi, route admin để hở | tự chạy (cần biến repo `PRODUCTION_URL`, xem 4.4) |
 | CI job `gate` (`CI gate`) | cuối cùng | Tổng hợp 4 job trên; là check duy nhất cần đặt "required" | tự chạy |
 | Bảo vệ nhánh `main` + Render | merge / deploy | Chỉ merge khi `CI gate` xanh; chỉ deploy khi CI qua | **cài tay**, xem mục 4 |
 
@@ -62,11 +62,13 @@ JSON
 
 Ý nghĩa: bắt buộc qua PR; merge chỉ khi **CI gate** xanh và nhánh đã cập nhật theo `main` (`strict`); không force-push, không xoá `main`; áp cả cho admin. Nếu có người duyệt thứ hai, tăng `required_approving_review_count` lên 1.
 
-**4.2 Render**: Service → Settings → Build & Deploy → **Auto-Deploy: After CI Checks Pass** (hoặc `autoDeployTrigger: checksPass` trong `render.yaml`). Nhờ vậy `main` có commit mà CI đỏ/chưa chạy xong thì không được deploy.
+**4.2 Render**: Service → Settings → Build & Deploy → **Branch = `main`** và **Auto-Deploy: Off**. Deploy do workflow `post-deploy.yml` kích hoạt qua Deploy Hook (4.6) chỉ sau khi `CI` xanh, nên `main` có commit mà CI đỏ thì không deploy. Để Auto-Deploy bật thì có thể deploy hai lần cùng commit; trigger của Render từng im lặng không chạy (spec common/0020).
 
 **4.3 Biến môi trường production** (Render → Environment): đặt `NODE_ENV=production` (nếu thiếu thì không có kiểm tra cấu hình, log không phải JSON và `TRUST_PROXY` mặc định 0 nên rate limit gộp mọi khách thành một IP). Vì vậy **Build Command** phải là `yarn install --frozen-lockfile --production=false && yarn build` (có trong `render.yaml`; nếu Render không đồng bộ từ file thì sửa tay ở Settings → Build Command): `NODE_ENV=production` làm Yarn bỏ devDependencies, mà build cần `@types/*` và `start:prod` cần `ts-node`. Thiếu cờ này thì build đỏ với lỗi `Cannot find namespace 'Express'`. Đặt đủ các biến bắt buộc mà `core/env.validation.ts` kiểm (`JWT_SECRET` ≥ 32 ký tự và không phải giá trị mặc định, `POSTGRES_*`, `GOOGLE_CLIENT_ID`, `SEPAY_WEBHOOK_SECRET`, `SEPAY_RECEIVING_ACCOUNT`, `CORS_ORIGINS` là URL http(s)). Thêm biến mới vào code ⇒ thêm trên Render **trước** khi merge, nếu không app từ chối khởi động (đúng thiết kế, nhưng deploy sẽ hỏng).
 
 **4.4 Kiểm tra sau deploy** (GitHub → Settings → Secrets and variables → Actions → **Variables** → `PRODUCTION_URL` = URL gốc của dịch vụ trên Render, không có `/` cuối). Chưa đặt thì workflow `post-deploy.yml` chỉ in cảnh báo, không giả vờ đã kiểm. Có thể chạy tay: `bash scripts/post-deploy-check.sh https://<url> [commit]`.
+
+**4.6 Deploy Hook** (bắt buộc để deploy tự động): Render → Service → Settings → **Deploy Hook** → copy URL → GitHub → Settings → Secrets and variables → Actions → tab **Secrets** → `RENDER_DEPLOY_HOOK_URL`. URL chứa khoá: không dán vào chat/commit; lộ thì tạo lại hook trên Render rồi cập nhật secret. Chưa đặt thì `post-deploy.yml` chỉ cảnh báo, không deploy. Deploy lại `main` thủ công: `gh workflow run post-deploy.yml`.
 
 **4.5 Redis cho rate limit (chỉ khi chạy nhiều instance)**: tạo Redis (Render Key Value) và đặt `REDIS_URL` (`redis://` hoặc `rediss://`). Không đặt thì mỗi instance đếm riêng như trước; Redis lỗi thì tự rơi về đếm in-memory, API không lỗi.
 
@@ -79,8 +81,8 @@ Thao tác từng bước do skill `branch` (`/branch`: tách nhánh) và `deploy
 3. `yarn verify` xanh cục bộ (cần Docker).
 4. Mở PR (template `.github/pull_request_template.md`: điền spec, docs, phạm vi ảnh hưởng, rủi ro production).
 5. CI chạy; đỏ thì sửa trên nhánh, không merge. Mọi job CI (`check`, `change`, `flows`, `boot`) và `CI gate` xanh mới merge, bằng **merge commit** (`gh pr merge --merge --delete-branch`; không squash, không `--admin`).
-6. Render tự deploy (khi đã bật 4.2). Chạy `start:prod`: migration có khoá advisory (nhiều instance an toàn) rồi app.
-7. **Sau deploy**: workflow `post-deploy.yml` tự chạy `scripts/post-deploy-check.sh` (cần đặt biến repo `PRODUCTION_URL`, xem 4.4): chờ `/health.commit` khớp commit vừa merge, kiểm `status: ok`, `db: connected`, route công khai 200, route admin 401; đỏ là deploy hỏng, GitHub thông báo. Thủ công thêm khi đụng thanh toán: xác nhận cấu hình SePay (webhook secret, tài khoản nhận) trước khi mở bán.
+6. Khi `CI` xanh trên `main`, `post-deploy.yml` gọi Deploy Hook (4.6) và Render build + chạy `start:prod`: migration có khoá advisory (nhiều instance an toàn) rồi app.
+7. **Sau deploy**: cùng workflow `post-deploy.yml` chạy `scripts/post-deploy-check.sh` (cần đặt biến repo `PRODUCTION_URL`, xem 4.4): chờ `/health.commit` khớp commit vừa merge, kiểm `status: ok`, `db: connected`, route công khai 200, route admin 401; đỏ là deploy hỏng, GitHub thông báo. Thủ công thêm khi đụng thanh toán: xác nhận cấu hình SePay (webhook secret, tài khoản nhận) trước khi mở bán.
 8. **Hỏng thì**: redeploy bản trước trên Render (nhanh nhất). Nếu migration mới đã chạy, đánh giá `down` (`yarn migration:revert`) cẩn thận với dữ liệu; migration phải có `down` đúng và idempotent khi có thể (xem `coding-conventions.md` mục 8).
 
 ## 6. Miễn trừ có dấu vết

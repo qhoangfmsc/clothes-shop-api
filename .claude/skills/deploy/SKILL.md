@@ -64,10 +64,11 @@ gh pr merge <số> --merge --delete-branch
 
 1. `git switch main && git pull --ff-only`; `git branch -d <nhánh>`; xoá nhánh remote nếu `--delete-branch` chưa xoá (`git push origin --delete <nhánh>`).
 2. CI trên `main`: `gh run list --branch main --limit 1` (đợi xong, báo kết quả).
-3. **Deploy (riêng BE):** Render tự deploy sau khi CI xanh (cài đặt "After CI Checks Pass"); theo dõi workflow `post-deploy.yml`: `gh run list --workflow post-deploy.yml --limit 1` rồi `gh run watch <id>` (chờ tới ~15 phút, nó đợi `/health.commit` khớp commit vừa merge).
+3. **Deploy (riêng BE):** khi `CI` xanh trên `main`, workflow `post-deploy.yml` tự gọi Deploy Hook của Render (secret `RENDER_DEPLOY_HOOK_URL`) rồi chờ bản mới; theo dõi nó: `gh run list --workflow post-deploy.yml --limit 1` rồi `gh run watch <id>` (chờ tới ~15 phút, nó đợi `/health.commit` khớp commit vừa merge).
    - Xanh → báo xong.
    - Đỏ → báo ngay; gợi ý xem log deploy trên Render và **redeploy bản trước**. **Không** tự `git revert`, không đẩy `main`.
-   - Biến repo `PRODUCTION_URL` chưa đặt → workflow chỉ cảnh báo: nói rõ deploy **chưa được kiểm**.
+   - Biến repo `PRODUCTION_URL` chưa đặt → workflow chỉ cảnh báo: nói rõ deploy **chưa được kiểm**. Secret `RENDER_DEPLOY_HOOK_URL` chưa đặt → **không deploy**: nói rõ.
+   - Deploy lại `main` không cần PR: `gh workflow run post-deploy.yml`.
 
 ## Dừng và hỏi
 

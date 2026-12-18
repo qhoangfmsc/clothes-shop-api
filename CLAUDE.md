@@ -165,8 +165,8 @@ Luật: `.claude/rules/release-gate.md` · Phạm vi kiểm lại: `.claude/rule
 - Không commit thẳng lên `main`: PR từ nhánh `<loại>/<slug>`, merge khi check **`CI gate`** xanh (job `check`: audit, tsc, lint không cảnh báo, `check:docs --strict`, build, unit · `change`: đổi code phải đổi test + docs · `flows`: Postgres thật + ratchet độ phủ · `boot`: migrate từ trống + chạy bản build ở production).
 - Hook cục bộ: `pre-commit` (Biome), `commit-msg` (mẫu `<loại>(<module>): <mệnh đề>`), `pre-push` (`yarn verify:quick`). Trước khi xin merge chạy `yarn verify`.
 - Miễn test/docs chỉ khi thay đổi không đổi hành vi, bằng trailer `No-Test: <lý do>` / `No-Docs: <lý do>` ở một commit.
-- Sau merge: workflow `post-deploy` kiểm bản mới đã lên và còn sống (cần biến repo `PRODUCTION_URL`). Migration khi khởi động có khoá (`yarn migration:run`); rate limit dùng Redis nếu đặt `REDIS_URL`; production log JSON mỗi request.
-- Bảo vệ nhánh `main`, Render "After CI Checks Pass", `PRODUCTION_URL` là cài đặt ngoài repo — lệnh và các bước ở `release-gate.md` mục 4.
+- Sau merge: khi `CI` xanh, workflow `post-deploy` gọi Deploy Hook của Render (secret `RENDER_DEPLOY_HOOK_URL`) rồi kiểm bản mới đã lên và còn sống (cần biến repo `PRODUCTION_URL`). Migration khi khởi động có khoá (`yarn migration:run`); rate limit dùng Redis nếu đặt `REDIS_URL`; production log JSON mỗi request.
+- Bảo vệ nhánh `main`, Render (Auto-Deploy Off), `PRODUCTION_URL`, `RENDER_DEPLOY_HOOK_URL` là cài đặt ngoài repo — lệnh và các bước ở `release-gate.md` mục 4.
 
 ## Test (BẮT BUỘC đi kèm mọi thay đổi hành vi)
 
