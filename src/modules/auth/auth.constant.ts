@@ -6,4 +6,6 @@ export interface JwtPayload {
   email: string;
   role: string;
   type: JwtTokenType;
+  /** Thế hệ token (`users.token_version` lúc ký); token cũ chưa có claim này coi như 0 */
+  tv?: number;
 }

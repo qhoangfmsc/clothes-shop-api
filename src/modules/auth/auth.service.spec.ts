@@ -6,17 +6,31 @@ import { AuthService } from './auth.service';
 import { JwtStrategy } from './jwt.strategy';
 
 const SECRET = 'test-secret';
-const user = { id: 'u1', email: 'a@b.com', name: 'A', image: '', role: 'user', permissions: [], status: 'active', createdAt: new Date() };
+const user = {
+  id: 'u1',
+  email: 'a@b.com',
+  name: 'A',
+  image: '',
+  role: 'user',
+  permissions: [],
+  status: 'active',
+  tokenVersion: 0,
+  createdAt: new Date(),
+};
 
 function setup(found: any = user) {
   const jwtService = new JwtService({ secret: SECRET });
   const configService = {
     get: jest.fn((key: string, fallback?: string) => (key === 'JWT_SECRET' ? SECRET : fallback)),
   } as unknown as ConfigService;
-  const userRepo: any = { findOne: jest.fn(async () => found) };
-  const service = new AuthService(userRepo, jwtService, {} as any, configService);
+  const userRepo: any = {
+    findOne: jest.fn(async () => found),
+    update: jest.fn(async () => undefined),
+  };
+  const userService: any = { revokeTokens: jest.fn(async () => undefined) };
+  const service = new AuthService(userRepo, jwtService, {} as any, configService, userService);
   const strategy = new JwtStrategy(configService, userRepo);
-  return { service, strategy, jwtService, userRepo };
+  return { service, strategy, jwtService, userRepo, userService };
 }
 
 async function login(service: AuthService, jwtService: JwtService) {
@@ -85,6 +99,40 @@ describe('AuthService tokens', () => {
       response: { errorCode: 2201, message: 'User not found' },
     });
     expect((await setup().service.getMe('u1')).user.email).toBe(user.email);
+  });
+});
+
+describe('token revocation (tokenVersion)', () => {
+  it('stamps both tokens with the user token version as `tv`', async () => {
+    const { service, jwtService, userRepo } = setup({ ...user, tokenVersion: 3 });
+    userRepo.findOne.mockResolvedValue({ ...user, tokenVersion: 3 });
+    const { access, refresh } = await login(service, jwtService);
+    expect([access.tv, refresh.tv]).toEqual([3, 3]);
+  });
+
+  it('rejects refresh and access tokens once the user version moved on', async () => {
+    const { service, strategy, jwtService, userRepo } = setup();
+    const { refreshToken, access } = await login(service, jwtService);
+    userRepo.findOne.mockResolvedValue({ ...user, tokenVersion: 1 });
+    await expect(service.refreshToken(refreshToken)).rejects.toMatchObject(invalidRefreshToken);
+    await expect(strategy.validate(access)).rejects.toMatchObject({ status: 401 });
+  });
+
+  it('accepts a legacy token without `tv` while the version is 0, and rejects it after a logout', async () => {
+    const { service, strategy, jwtService, userRepo } = setup();
+    const legacyRefresh = jwtService.sign({ sub: user.id, email: user.email, role: user.role, type: 'refresh' });
+    await expect(service.refreshToken(legacyRefresh)).resolves.toHaveProperty('accessToken');
+    await expect(strategy.validate({ sub: 'u1', email: user.email, role: 'user', type: 'access' })).resolves.toMatchObject({ id: 'u1' });
+    userRepo.findOne.mockResolvedValue({ ...user, tokenVersion: 1 });
+    await expect(service.refreshToken(legacyRefresh)).rejects.toMatchObject(invalidRefreshToken);
+  });
+
+  it('logout revokes the tokens of that user through the user module and succeeds when repeated', async () => {
+    const { service, userService } = setup();
+    await expect(service.logout('u1')).resolves.toEqual({ success: true });
+    await expect(service.logout('u1')).resolves.toEqual({ success: true });
+    expect(userService.revokeTokens).toHaveBeenCalledTimes(2);
+    expect(userService.revokeTokens).toHaveBeenCalledWith('u1');
   });
 });
 

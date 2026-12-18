@@ -9,6 +9,7 @@ const PROBE_HEADER = { 'x-test-probe': 'access-matrix' };
 const BODY_METHODS = new Set(['POST', 'PUT', 'PATCH']);
 const ALL_PERMISSIONS = Object.values(Permission).filter((value): value is number => typeof value === 'number');
 const TIMEOUT_MS = 180_000;
+const LOGOUT_PATH = '/api/auth/logout';
 
 type Res = { status: number; body: { errorCode?: number }; text?: string };
 
@@ -49,6 +50,9 @@ describe('Access matrix: authentication and permissions on every route', () => {
       return await (BODY_METHODS.has(route.method) ? withHeaders.send({}) : withHeaders).timeout(10_000);
     } catch (error) {
       return { status: 0, body: {}, text: `no response: ${(error as Error).message}` };
+    } finally {
+      // logout thật sự thu hồi token đang dùng chung giữa các ca: đặt lại để các ca sau không bị 401
+      if (route.path === LOGOUT_PATH) await t.dataSource.query('UPDATE users SET token_version = 0');
     }
   };
 
