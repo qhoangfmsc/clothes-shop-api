@@ -32,7 +32,8 @@ describe('Flow: reviews (customer)', () => {
   const vote = (user: User, reviewId: string) => t.api.post(`/api/reviews/${reviewId}/helpful`).set(bearer(t, user));
   const get = (user: User, path: string, query: object = {}) => t.api.get(path).query(query).set(bearer(t, user));
   const ids = (res: { body: { data: { id: string }[] } }) => res.body.data.map((row) => row.id);
-  const day = (offset: number) => new Date(Date.UTC(2026, 9, 1 + offset, 12));
+  // Neo theo hiện tại: cửa sổ sửa review tính theo đồng hồ thật, ngày cố định sẽ làm canEdit hết hạn theo thời gian
+  const day = (offset: number) => new Date(Date.now() - (10 - offset) * 60_000);
 
   const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00]);
   const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00]);

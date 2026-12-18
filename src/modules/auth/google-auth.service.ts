@@ -82,6 +82,20 @@ export class GoogleAuthService {
     }
   }
 
+  /** Access token từ client phải được cấp cho GOOGLE_CLIENT_ID của app này, nếu không token app khác đăng nhập thay được */
+  async verifyAccessToken(accessToken: string): Promise<GoogleUserPayload> {
+    let audience: string;
+    try {
+      ({ aud: audience } = await this.client.getTokenInfo(accessToken));
+    } catch {
+      unauthorized(EAuthErrorCode.AUTH_GOOGLE_VERIFY_FAILED);
+    }
+    if (!this.clientId || audience !== this.clientId) {
+      unauthorized(EAuthErrorCode.AUTH_GOOGLE_TOKEN_INVALID, 'Google access token was not issued for this app');
+    }
+    return this.fetchUserInfo(accessToken);
+  }
+
   /**
    * Fetch user info using access_token from Google's userinfo endpoint.
    */

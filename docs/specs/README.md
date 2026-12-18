@@ -28,6 +28,7 @@ Cấu trúc: `docs/specs/<module>/NNNN-slug.md` (số tăng dần theo từng mo
 | site-config | [0001 — Kế hoạch flow test cho module site-config](site-config/0001-flow-test-plan.md) | Implemented | Registry key, đặt/xoá cấu hình, chuẩn hoá và hiệu lực tức thời: 5/5 route đủ ca |
 | shipping | [0001 — Kế hoạch flow test cho module shipping](shipping/0001-flow-test-plan.md) | Implemented | `GET /api/shipping` theo cấu hình admin, kiểm chéo với báo giá và hạn đổi trả |
 | size-guide | [0001 — Kế hoạch flow test cho module size-guide](size-guide/0001-flow-test-plan.md) | Implemented | Bảng size tĩnh theo nhóm |
+| auth | [0003 — Kiểm audience của access token Google](auth/0003-google-access-token-audience.md) | Implemented | `getTokenInfo`, `aud` phải bằng `GOOGLE_CLIENT_ID` |
 | auth | [0002 — Từ chối đăng nhập của user bị khoá](auth/0002-disabled-user-login.md) | Implemented | 403 / 2203 |
 | auth | [0001 — Kế hoạch flow test cho module auth](auth/0001-flow-test-plan.md) | Implemented | Đăng nhập Google (giả ở biên), refresh, me, permissions: 4/4 route đủ ca; 2 phát hiện chờ quyết định |
 | user | [0002 — Chỉ nhận mã permission có thật](user/0002-validate-permission-codes.md) | Implemented | `IsIn` + `ArrayUnique` |

@@ -4,9 +4,11 @@ import { GoogleAuthService } from './google-auth.service';
 const unauthorized = (errorCode: number, message: string) => ({ status: 401, response: { errorCode, message } });
 
 function setup() {
-  const config = { get: jest.fn((_key: string, fallback = '') => fallback) } as unknown as ConfigService;
+  const config = {
+    get: jest.fn((key: string, fallback = '') => (key === 'GOOGLE_CLIENT_ID' ? 'our-client' : fallback)),
+  } as unknown as ConfigService;
   const service = new GoogleAuthService(config);
-  const client = { verifyIdToken: jest.fn(), getToken: jest.fn() };
+  const client = { verifyIdToken: jest.fn(), getToken: jest.fn(), getTokenInfo: jest.fn() };
   (service as unknown as { client: typeof client }).client = client;
   return { service, client };
 }
@@ -80,5 +82,45 @@ describe('GoogleAuthService.fetchUserInfo', () => {
       throw new Error('ECONNRESET');
     });
     await expect(setup().service.fetchUserInfo('at')).rejects.toMatchObject(unauthorized(2212, 'Failed to verify Google access token'));
+  });
+});
+
+describe('GoogleAuthService.verifyAccessToken', () => {
+  afterEach(() => jest.restoreAllMocks());
+  const userinfo = () =>
+    jest
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation((async () => ({ ok: true, json: async () => ({ email: 'a@b.com', sub: 'g1' }) })) as never);
+
+  it('reads userinfo when the token was issued to our client', async () => {
+    const { service, client } = setup();
+    client.getTokenInfo.mockResolvedValue({ aud: 'our-client' });
+    userinfo();
+    await expect(service.verifyAccessToken('at')).resolves.toMatchObject({ email: 'a@b.com', sub: 'g1' });
+  });
+
+  it('rejects a token issued to another client before reading userinfo (2210)', async () => {
+    const { service, client } = setup();
+    client.getTokenInfo.mockResolvedValue({ aud: 'other-client' });
+    const fetchSpy = userinfo();
+    await expect(service.verifyAccessToken('at')).rejects.toMatchObject(
+      unauthorized(2210, 'Google access token was not issued for this app'),
+    );
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('rejects every token when GOOGLE_CLIENT_ID is not configured (2210)', async () => {
+    const { service, client } = setup();
+    (service as unknown as { clientId: string }).clientId = '';
+    client.getTokenInfo.mockResolvedValue({ aud: '' });
+    await expect(service.verifyAccessToken('at')).rejects.toMatchObject(
+      unauthorized(2210, 'Google access token was not issued for this app'),
+    );
+  });
+
+  it('turns a tokeninfo failure into 2212', async () => {
+    const { service, client } = setup();
+    client.getTokenInfo.mockRejectedValue(new Error('invalid_token'));
+    await expect(service.verifyAccessToken('at')).rejects.toMatchObject(unauthorized(2212, 'Failed to verify Google access token'));
   });
 });
