@@ -126,6 +126,8 @@ Mọi việc chạm `src/modules`, `src/common`, `src/core`, `src/migrations` ph
 4. **Docs hiện trạng**: `docs/modules/<module>.md` (+ `common.md` nếu chạm phần chung, `docs/README.md` nếu thêm module); spec điền mục 6 và chuyển Implemented; cập nhật `test/README.md`.
 5. **Đối chiếu & báo xong**: type check, lint, `yarn check:docs`, `yarn test`, `yarn test:flows` đều qua (`yarn verify` chạy cả chuỗi); docs/spec/test khớp code; **kiểm lại bên liên quan** của module đã đổi (module phụ thuộc, phía admin, lõi tiền/quyền) bằng `yarn impact` theo `.claude/rules/change-impact.md`.
 
+Bắt đầu việc mới: `/branch` (tách nhánh `<loại>/<slug>` từ `origin/main`, rồi `feature-workflow`). Xong việc: `/deploy` (cổng như CI → push → PR → CI xanh hoàn toàn → merge commit → theo dõi Render + post-deploy). Cùng hợp đồng với repo FE.
+
 **Chưa đủ 5 bước = chưa xong.** Báo cáo cuối nêu: file spec, docs, test đã tạo/sửa + 1–3 dòng về pattern/nguyên lý đã áp dụng và vì sao + dòng **Phạm vi ảnh hưởng** (module đổi · bên liên quan đã kiểm lại · flow/unit đã chạy). Chỉ được bỏ qua khi thay đổi không đổi hành vi (đổi tên biến nội bộ, format, comment, test thuần) và phải nói rõ.
 
 | Loại tài liệu | Nơi | Trả lời | Viết khi |

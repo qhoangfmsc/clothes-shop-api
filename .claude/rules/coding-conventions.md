@@ -89,7 +89,7 @@ Theo `.claude/rules/comments.md`. Tóm tắt: mặc định không comment; ch�
 
 ## 11. Git, commit, PR
 
-- **Nhánh:** `<loại>/<slug-ngắn>` (`refactor/engineering-workflow`, `fix/payment-late-webhook`). `main` là production; không commit trực tiếp (xem `release-gate.md`).
+- **Nhánh:** `<loại>/<slug-ngắn>` (slug tiếng Anh, kebab-case, ≤ 40 ký tự; loại như commit; skill `/branch`) (`refactor/engineering-workflow`, `fix/payment-late-webhook`). `main` là production; không commit trực tiếp (xem `release-gate.md`).
 - **Commit:** `<loại>(<module>): <mệnh đề ngắn> (spec <module>/<NNNN>)`. Loại: `feat`, `fix`, `refactor`, `docs`, `test`, `chore`, `docs+test`. Một commit một ý; thân commit giải thích **vì sao** khi không hiển nhiên.
 - **Miễn có dấu vết:** thay đổi không đổi hành vi mà không cập nhật test/docs thì ghi trailer `No-Test: <lý do>` / `No-Docs: <lý do>` trong thân commit (máy kiểm trên PR).
 - **PR:** dùng template `.github/pull_request_template.md` (checklist spec, docs, test, phạm vi ảnh hưởng).

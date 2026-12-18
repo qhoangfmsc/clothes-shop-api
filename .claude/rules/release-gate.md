@@ -72,11 +72,13 @@ JSON
 
 ## 5. Quy trình từ nhánh đến production
 
+Thao tác từng bước do skill `branch` (`/branch`: tách nhánh) và `deploy` (`/deploy`: cổng như CI, PR, merge, theo dõi deploy) thực hiện, cùng hợp đồng với repo FE. Luồng duy nhất `main → <loại>/<slug> → PR → main`, không có nhánh `dev`.
+
 1. Làm theo `feature-workflow.md` (Đọc → Spec → Code + Test → Docs) trên nhánh `<loại>/<slug>`.
 2. `yarn impact` + kiểm lại bên liên quan (`change-impact.md`).
 3. `yarn verify` xanh cục bộ (cần Docker).
 4. Mở PR (template `.github/pull_request_template.md`: điền spec, docs, phạm vi ảnh hưởng, rủi ro production).
-5. CI chạy; đỏ thì sửa trên nhánh, không merge. `CI gate` xanh mới merge (squash hoặc merge commit; giữ tiêu đề theo mẫu).
+5. CI chạy; đỏ thì sửa trên nhánh, không merge. Mọi job CI (`check`, `change`, `flows`, `boot`) và `CI gate` xanh mới merge, bằng **merge commit** (`gh pr merge --merge --delete-branch`; không squash, không `--admin`).
 6. Render tự deploy (khi đã bật 4.2). Chạy `start:prod`: migration có khoá advisory (nhiều instance an toàn) rồi app.
 7. **Sau deploy**: workflow `post-deploy.yml` tự chạy `scripts/post-deploy-check.sh` (cần đặt biến repo `PRODUCTION_URL`, xem 4.4): chờ `/health.commit` khớp commit vừa merge, kiểm `status: ok`, `db: connected`, route công khai 200, route admin 401; đỏ là deploy hỏng, GitHub thông báo. Thủ công thêm khi đụng thanh toán: xác nhận cấu hình SePay (webhook secret, tài khoản nhận) trước khi mở bán.
 8. **Hỏng thì**: redeploy bản trước trên Render (nhanh nhất). Nếu migration mới đã chạy, đánh giá `down` (`yarn migration:revert`) cẩn thận với dữ liệu; migration phải có `down` đúng và idempotent khi có thể (xem `coding-conventions.md` mục 8).
