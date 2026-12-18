@@ -60,6 +60,8 @@ gh api -X PUT repos/qhoangfmsc/clothes-shop-api/branches/main/protection --input
 JSON
 ```
 
+Đã áp dụng cho `qhoangfmsc/clothes-shop-api` ngày 2026-12-18; kiểm lại bằng `gh api repos/qhoangfmsc/clothes-shop-api/branches/main/protection` (không có thì API trả "Branch not protected").
+
 Ý nghĩa: bắt buộc qua PR; merge chỉ khi **CI gate** xanh và nhánh đã cập nhật theo `main` (`strict`); không force-push, không xoá `main`; áp cả cho admin. Nếu có người duyệt thứ hai, tăng `required_approving_review_count` lên 1.
 
 **4.2 Render**: Service → Settings → Build & Deploy → **Branch = `main`** và **Auto-Deploy: Off**. Deploy do workflow `post-deploy.yml` kích hoạt qua Deploy Hook (4.6) chỉ sau khi `CI` xanh, nên `main` có commit mà CI đỏ thì không deploy. Để Auto-Deploy bật thì có thể deploy hai lần cùng commit; trigger của Render từng im lặng không chạy (spec common/0020).
@@ -68,9 +70,11 @@ JSON
 
 **4.4 Kiểm tra sau deploy** (GitHub → Settings → Secrets and variables → Actions → **Variables** → `PRODUCTION_URL` = URL gốc của dịch vụ trên Render, không có `/` cuối). Chưa đặt thì workflow `post-deploy.yml` chỉ in cảnh báo, không giả vờ đã kiểm. Có thể chạy tay: `bash scripts/post-deploy-check.sh https://<url> [commit]`.
 
+**4.5 Redis cho rate limit (chỉ khi chạy nhiều instance)**: tạo Redis (Render Key Value) và đặt `REDIS_URL` (`redis://` hoặc `rediss://`). Không đặt thì mỗi instance đếm riêng như trước; Redis lỗi thì tự rơi về đếm in-memory, API không lỗi.
+
 **4.6 Deploy Hook** (bắt buộc để deploy tự động): Render → Service → Settings → **Deploy Hook** → copy URL → GitHub → Settings → Secrets and variables → Actions → tab **Secrets** → `RENDER_DEPLOY_HOOK_URL`. URL chứa khoá: không dán vào chat/commit; lộ thì tạo lại hook trên Render rồi cập nhật secret. Chưa đặt thì `post-deploy.yml` chỉ cảnh báo, không deploy. Deploy lại `main` thủ công: `gh workflow run post-deploy.yml`.
 
-**4.5 Redis cho rate limit (chỉ khi chạy nhiều instance)**: tạo Redis (Render Key Value) và đặt `REDIS_URL` (`redis://` hoặc `rediss://`). Không đặt thì mỗi instance đếm riêng như trước; Redis lỗi thì tự rơi về đếm in-memory, API không lỗi.
+**4.7 Baseline (bản chuẩn của `main`)**: một git tag annotated `baseline-<YYYY-MM-DD>` trên commit mà CI **và** `post-deploy` đều xanh, production chạy đúng commit đó. Tag ghi lại điều đã xác nhận; so sánh bằng `git diff baseline-<ngày>`. Hiện tại: `baseline-2026-12-18` (`4e49cdc`). Quy ước: không di chuyển hay xoá tag cũ; chỉ tạo tag mới khi đã xác nhận một mốc mới xanh hoàn toàn (đổi hành vi, không cần cho commit chỉ đổi docs). `main` luôn phải xanh cả CI lẫn `post-deploy`; đỏ thì sửa gốc rễ, không để "đỏ cũ".
 
 ## 5. Quy trình từ nhánh đến production
 
