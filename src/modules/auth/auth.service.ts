@@ -41,7 +41,7 @@ export class AuthService {
     } else if (isJwt) {
       googleUser = await this.googleAuthService.verifyIdToken(credential);
     } else {
-      googleUser = await this.googleAuthService.fetchUserInfo(credential);
+      googleUser = await this.googleAuthService.verifyAccessToken(credential);
     }
 
     const user = await this.upsertGoogleUser(googleUser);

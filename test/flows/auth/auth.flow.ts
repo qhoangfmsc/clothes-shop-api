@@ -1,6 +1,6 @@
 import { DEFAULT_USER_PERMISSIONS } from '@common/permissions/permissions.constant';
 import { OAuth2Client } from 'google-auth-library';
-import { type Builders, bearer, createBuilders, createTestApp, type TestApp, truncateAll } from '../../support';
+import { type Builders, bearer, createBuilders, createTestApp, TEST_ENV, type TestApp, truncateAll } from '../../support';
 
 /** Batch 20 (auth): đăng nhập Google, làm mới token, `me`, danh sách permission. Google được giả ở biên (`OAuth2Client`, `fetch`). */
 describe('Flow: auth', () => {
@@ -43,6 +43,8 @@ describe('Flow: auth', () => {
   });
   const idTokenIs = (payload: object | null) =>
     jest.spyOn(OAuth2Client.prototype, 'verifyIdToken').mockResolvedValue({ getPayload: () => payload } as never);
+  const tokenIssuedFor = (aud: string) =>
+    jest.spyOn(OAuth2Client.prototype, 'getTokenInfo').mockResolvedValue({ aud, scopes: [], expiry_date: Date.now() + 3_600_000 } as never);
   const userinfoIs = (status: number, body: object = {}) =>
     jest.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify(body), { status }));
 
@@ -162,10 +164,12 @@ describe('Flow: auth', () => {
     });
 
     it('treats a long non-JWT string as a Google access token and reads the userinfo endpoint', async () => {
+      const tokenInfo = tokenIssuedFor(TEST_ENV.GOOGLE_CLIENT_ID);
       const userinfo = userinfoIs(200, { email: 'token@flow.test', name: 'Qua token', picture: 'p.jpg', sub: 's-token' });
 
       const res = await login(ACCESS_TOKEN).expect(201);
 
+      expect(tokenInfo).toHaveBeenCalledWith(ACCESS_TOKEN);
       expect(res.body.user).toMatchObject({ email: 'token@flow.test', name: 'Qua token', image: 'p.jpg' });
       expect(userinfo).toHaveBeenCalledWith(
         expect.any(String),
@@ -187,6 +191,26 @@ describe('Flow: auth', () => {
       expect(await rows('SELECT 1 FROM users')).toHaveLength(0);
     });
 
+    it('refuses an access token issued to another app (2210) without reading userinfo or creating a user', async () => {
+      tokenIssuedFor('attacker-client.apps.googleusercontent.com');
+      const userinfo = userinfoIs(200, { email: 'victim@flow.test', name: 'Nạn nhân', picture: '', sub: 's-victim' });
+
+      const res = await login(ACCESS_TOKEN);
+
+      expect(error(res)).toMatchObject({ status: 401, errorCode: 2210, message: 'Google access token was not issued for this app' });
+      expect(userinfo).not.toHaveBeenCalled();
+      expect(await rows('SELECT 1 FROM users')).toHaveLength(0);
+    });
+
+    it('answers 401 / 2212 when Google cannot tell who an access token was issued to', async () => {
+      jest.spyOn(OAuth2Client.prototype, 'getTokenInfo').mockRejectedValue(new Error('invalid_token') as never);
+
+      const res = await login(ACCESS_TOKEN);
+
+      expect(error(res)).toMatchObject({ status: 401, errorCode: 2212 });
+      expect(await rows('SELECT 1 FROM users')).toHaveLength(0);
+    });
+
     it('answers 401 / 2211 when the code exchange fails or returns no token', async () => {
       const exchange = jest.spyOn(OAuth2Client.prototype, 'getToken');
       exchange.mockRejectedValueOnce(new Error('invalid_grant') as never);
@@ -199,6 +223,7 @@ describe('Flow: auth', () => {
     });
 
     it('answers 401 / 2212 when the access token is refused or Google cannot be reached, and 401 / 2210 without an email', async () => {
+      tokenIssuedFor(TEST_ENV.GOOGLE_CLIENT_ID);
       userinfoIs(401, { error: 'invalid_token' });
       const refused = await login(ACCESS_TOKEN);
       jest.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new Error('ECONNRESET') as never);

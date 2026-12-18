@@ -50,13 +50,7 @@ describe('Route table: discovery, snapshot and invariants', () => {
   describe('hermetic environment', () => {
     it('blanks the external-service settings even if the dev .env defines them', () => {
       const config = t.app.get(ConfigService);
-      for (const key of [
-        'SUPABASE_URL',
-        'SUPABASE_SERVICE_ROLE_KEY',
-        'SUPABASE_STORAGE_BUCKET',
-        'GOOGLE_CLIENT_ID',
-        'GOOGLE_CLIENT_SECRET',
-      ]) {
+      for (const key of ['SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY', 'SUPABASE_STORAGE_BUCKET', 'GOOGLE_CLIENT_SECRET']) {
         expect([key, config.get<string>(key)]).toEqual([key, '']);
       }
     });

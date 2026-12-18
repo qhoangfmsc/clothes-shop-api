@@ -16,6 +16,8 @@ const POSTGRES_DEFAULTS = {
 // Giá trị giả cố định của test, không cấu hình
 const FIXED = {
   JWT_SECRET: 'flow-test-jwt-secret',
+  // Chỉ để kiểm audience của access token Google (Google được giả ở biên, không ra mạng)
+  GOOGLE_CLIENT_ID: 'flow-test-client-id.apps.googleusercontent.com',
   SEPAY_RECEIVING_BANK_CODE: 'VCB',
   SEPAY_RECEIVING_BANK_NAME: 'Vietcombank',
   SEPAY_RECEIVING_ACCOUNT: '0123456789',
@@ -33,7 +35,6 @@ const EXTERNAL_SERVICE_KEYS = [
   'SUPABASE_URL',
   'SUPABASE_SERVICE_ROLE_KEY',
   'SUPABASE_STORAGE_BUCKET',
-  'GOOGLE_CLIENT_ID',
   'GOOGLE_CLIENT_SECRET',
   'REDIS_URL',
 ] as const;
