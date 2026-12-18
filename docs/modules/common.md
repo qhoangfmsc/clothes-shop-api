@@ -1,6 +1,6 @@
 # common & core (`src/common`, `src/core`, `src/main*.ts`, `src/migrations`)
 
-> Cập nhật lần cuối: 2026-10-25
+> Cập nhật lần cuối: 2026-12-18
 
 ## 1. Tổng quan
 
@@ -242,6 +242,7 @@ Entity **không** extends `BaseEntity` (tự khai báo id nanoid16): `Wishlist` 
 | `1791966947507-AddReviewFeatures` | `reviews`: `order_item_id` (FK order_items SET NULL, UNIQUE), `size`, `color`, `fit`, `status`, `helpful_count`, `edited_at`, kiểm duyệt (`moderation_note`, `moderated_by/at`), phản hồi (`reply`, `replied_by/at`) + CHECK/FK/index; bảng `review_votes`; cấp `REVIEW_CREATE`/`REVIEW_VIEW`/`REVIEW_VOTE` cho user hiện có `ORDER_CREATE`; idempotent, `down` từ chối nếu đã có đánh giá của khách |
 | `1792169276231-VndBaseCurrency` | Tiền gốc sang VND: `products.price/original_price`, `order_items.price`, `orders.subtotal/shipping_fee/total` từ decimal(10,2) sang bigint (làm tròn, giá tối thiểu 1, **không nhân tỷ giá**); `orders.exchange_rate` numeric(12,2) NOT NULL (`CK_orders_exchange_rate > 0`, điền tỷ giá seed cho đơn cũ); mở rộng `CK_site_configs_type` thêm `CURRENCY`, seed dòng `EXCHANGE_RATE` (tỷ giá cố định 25000, không đọc biến môi trường); đổi khoá `SHIPPING_CONFIG` thành `priceVnd`/`freeShippingThresholdVnd`; idempotent, `down` trả kiểu về decimal(10,2) (lỗi nếu giá trị VND quá 99.999.999) |
 | `1792233304878-SetAllProductPricesTo2000Vnd` | Migration dữ liệu: đặt `products.price` = 2000 (VND) cho mọi sản phẩm, `products.original_price` = 2000 cho dòng đang có giá gốc (giữ `NULL` nếu không có); không đụng đơn, giỏ, `order_items`; idempotent; **không hoàn tác được** (giá cũ không được lưu, `down` không làm gì) |
+| `1797590813905-AddUserTokenVersion` | `users.token_version` integer NOT NULL default 0 + `CK_users_token_version` (>= 0) cho đăng xuất thu hồi token (spec auth/0004); chỉ thêm cột (DEFAULT hằng số, bản cũ bỏ qua cột nên deploy cuốn chiếu an toàn); idempotent, `down` bỏ constraint rồi bỏ cột |
 | `1791968077807-AddReviewImagesAndProductRating` | `media_files.purpose` (`LIBRARY`/`REVIEW`, CHECK) + `uploaded_by` (FK users SET NULL, index); `reviews.images` (jsonb, CHECK mảng ≤ 5 phần tử); `products.rating_average`/`rating_count` (CHECK, index) điền lại từ đánh giá `PUBLISHED`; idempotent, `down` từ chối nếu đã có ảnh đánh giá |
 
 ### 4.10 Biến môi trường (chỉ tên)
@@ -324,7 +325,7 @@ Hook cục bộ (husky, cài bởi `prepare`): `pre-commit` chạy `lint-staged`
   - Công cụ dùng chung ở `test/support/`: `createTestApp`, `createBuilders` (user, admin, product, cart, address), `bearer`, `sepayWebhook`, `truncateAll`.
   - Hermetic: `test-env.ts` đặt rỗng `SUPABASE_*`, `GOOGLE_CLIENT_SECRET` (kể cả khi `.env` có khoá thật) và `test/support/env.ts` thay `fetch` toàn cục bằng hàm ném lỗi; test cần giả dịch vụ ngoài dùng `jest.spyOn(globalThis, 'fetch')`.
   - `test/support/routes.ts` (`discoverRoutes`) tự phát hiện route, `@Public()` và `@Permissions` từ metadata của Nest; `test/flows/access/route-table.flow.ts` giữ snapshot bảng route–quyền và các bất biến (route cần đăng nhập có quyền, route `/api/admin` không public và không dùng quyền mặc định, mã quyền hợp lệ).
-  - `test/flows/access/access-matrix.flow.ts`: ma trận xác thực và phân quyền cho mọi route đã phát hiện (token thiếu/hỏng/hết hạn/refresh/user không tồn tại/disabled → 401; thiếu quyền → 403 mã 9001; đúng một quyền, admin → qua guard; user mặc định trên `/api/admin/**` → 403). Chỉ kiểm guard nên chấp nhận mọi status khác của route được vào (input rỗng).
+  - `test/flows/access/access-matrix.flow.ts`: ma trận xác thực và phân quyền cho mọi route đã phát hiện (token thiếu/hỏng/hết hạn/refresh/user không tồn tại/disabled → 401; thiếu quyền → 403 mã 9001; đúng một quyền, admin → qua guard; user mặc định trên `/api/admin/**` → 403). Chỉ kiểm guard nên chấp nhận mọi status khác của route được vào (input rỗng); sau mỗi lần thăm dò `POST /api/auth/logout` ma trận đặt lại `users.token_version = 0` vì logout thật sự thu hồi token dùng chung giữa các ca. `bearer()` có tuỳ chọn `tv` để dựng token theo thế hệ.
   - `createTestApp` dọn DB đầu mỗi file flow và `app.listen(0, '127.0.0.1')` một lần; mỗi request có timeout 10s trong ma trận.
   - Độ phủ endpoint: `createTestApp` gắn middleware ghi `{route, status}` của request thật (bỏ qua header `x-test-probe` của ma trận) vào `test/.coverage/` (gitignore); `test/support/coverage-report.ts` chạy sau jest trong `yarn test:flows`, in số route có ca thành công / ca lỗi và áp ratchet với `test/coverage-baseline.json` (route mới thiếu ca → lỗi; mục đã đủ ca còn trong baseline → lỗi; baseline chỉ co lại).
   - Hiện có: `test/flows/order-payment/` (đặt hàng – thanh toán, huỷ – hoàn tiền, mã lỗi và trạng thái đơn hàng, request song song, hợp đồng khoá dòng), `test/flows/cart/`, `test/flows/address/` (mã lỗi), `test/flows/access/` (bảng quyền, hermetic, ma trận auth/quyền). Bảng luồng nào có test nào: `test/README.md`. Thiết kế: `docs/specs/testing/0001-flow-test-infrastructure.md`.

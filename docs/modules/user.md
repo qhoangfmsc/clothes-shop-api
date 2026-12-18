@@ -1,6 +1,6 @@
 # user (`src/modules/user`)
 
-> Cập nhật lần cuối: 2026-10-23
+> Cập nhật lần cuối: 2026-12-18
 
 ## 1. Tổng quan
 
@@ -77,6 +77,7 @@ Bảng `users` (entity `User extends BaseEntity`):
 | `role` | varchar(20) | default `user`; `CK_users_role` ∈ (`user`,`admin`) |
 | `permissions` | jsonb | NOT NULL default `[]` |
 | `status` | varchar(20) | default `active`; `CK_users_status` ∈ (`active`,`disabled`) |
+| `token_version` | integer | NOT NULL default 0; `CK_users_token_version` >= 0; số thế hệ token, tăng khi đăng xuất (xem [auth](auth.md)); không trả ra API |
 | `created_at`, `updated_at` | timestamptz | |
 
 Các bảng khác trỏ tới `users`: `addresses`, `wishlists`, `carts` (ON DELETE CASCADE), `orders`, `reviews` (ON DELETE SET NULL; cả `reviews.moderated_by`/`replied_by`), `review_votes` (ON DELETE CASCADE).
@@ -85,12 +86,14 @@ Các bảng khác trỏ tới `users`: `addresses`, `wishlists`, `carts` (ON DEL
 
 - **DTO**: enum `role`/`status` dùng hằng chung `USER_ROLES`/`ACTIVE_STATUSES`; `permissions` là mảng số nguyên; query list whitelist sort và enum filter.
 - **Service**: user phải tồn tại; admin không được tự sửa `role` hoặc `status` của chính mình (xem 4.4).
-- **DB**: `UQ_users_email`, `CK_users_role`, `CK_users_status`.
+- **DB**: `UQ_users_email`, `CK_users_role`, `CK_users_status`, `CK_users_token_version`.
 
 ### 4.4 Luồng xử lý & quy tắc nghiệp vụ
 
 - **findAll**: `search` tạo điều kiện OR giữa `name` và `email`, mỗi nhánh kèm filter `role`/`status`; sort bằng `parseSort(sort, '-createdAt')`; phân trang `getPaging`.
 - **update**: nếu `id` trùng `currentUser.id` và payload có `role` hoặc `status` → `USER_CANNOT_MODIFY_SELF`. Chỉ field có trong payload mới được ghi. Việc sửa `permissions` của chính mình không bị chặn.
+- **revokeTokens(userId)** (export cho `auth`): `increment` nguyên tử `token_version`, dùng cho `POST /api/auth/logout`.
+- **update** ghi từng cột bằng `update()` (không `save()` cả entity) rồi đọc lại để trả response, để không ghi đè `token_version` nếu user đăng xuất xen vào giữa (spec auth/0004).
 - Giá trị mới của `role`/`permissions` có hiệu lực ngay ở request kế tiếp vì `JwtStrategy` nạp user từ DB mỗi request.
 
 ### 4.5 Error code

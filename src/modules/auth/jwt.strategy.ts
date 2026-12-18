@@ -7,6 +7,7 @@ import { ExtractJwt, Strategy } from 'passport-jwt';
 import { Repository } from 'typeorm';
 import { User } from '../user/user.entity';
 import { JwtPayload } from './auth.constant';
+import { isTokenVersionCurrent } from './auth.util';
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
@@ -28,10 +29,11 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
    * Attaches user to request.user
    */
   async validate(payload: JwtPayload) {
-    if (payload.type !== 'access') {
+    const user = payload.type === 'access' ? await this.userRepo.findOne({ where: { id: payload.sub } }) : null;
+    const invalid = payload.type !== 'access' || (user?.status === 'active' && !isTokenVersionCurrent(payload, user));
+    if (invalid) {
       throw new UnauthorizedException('Invalid access token');
     }
-    const user = await this.userRepo.findOne({ where: { id: payload.sub } });
     if (user?.status !== 'active') {
       throw new UnauthorizedException('User not found or disabled');
     }

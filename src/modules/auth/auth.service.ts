@@ -9,7 +9,9 @@ import { JwtService, JwtSignOptions } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { User } from '../user/user.entity';
+import { UserService } from '../user/user.service';
 import { JwtPayload, JwtTokenType } from './auth.constant';
+import { isTokenVersionCurrent } from './auth.util';
 import { GoogleAuthService, GoogleUserPayload } from './google-auth.service';
 
 @Injectable()
@@ -20,6 +22,7 @@ export class AuthService {
     private readonly jwtService: JwtService,
     private readonly googleAuthService: GoogleAuthService,
     private readonly configService: ConfigService,
+    private readonly userService: UserService,
   ) {}
 
   /**
@@ -72,6 +75,12 @@ export class AuthService {
     return { accessToken: this.generateAccessToken(user), user: this.sanitizeUser(user) };
   }
 
+  /** Đăng xuất mọi thiết bị: thu hồi token qua module user (chủ bảng `users`); gọi lặp lại vẫn thành công */
+  async logout(userId: string) {
+    await this.userService.revokeTokens(userId);
+    return { success: true };
+  }
+
   /** Mọi lỗi (token hỏng, sai loại, user không tồn tại/bị khoá, lỗi DB) đều quy về "không hợp lệ", như trước đây */
   private async findUserForRefreshToken(refreshToken: string): Promise<User | null> {
     try {
@@ -79,7 +88,7 @@ export class AuthService {
       // Chỉ nhận refresh token — access token (hoặc token cũ không có claim `type`) không đổi được lấy token mới
       if (payload.type !== 'refresh') return null;
       const user = await this.userRepo.findOne({ where: { id: payload.sub } });
-      return user?.status === 'active' ? user : null;
+      return user?.status === 'active' && isTokenVersionCurrent(payload, user) ? user : null;
     } catch {
       return null;
     }
@@ -116,12 +125,16 @@ export class AuthService {
     return user;
   }
 
-  private refreshGoogleProfile(user: User, googleUser: GoogleUserPayload): Promise<User> {
-    user.name = googleUser.name || user.name;
-    user.image = googleUser.picture || user.image;
-    user.provider = 'google';
-    user.providerId = googleUser.sub;
-    return this.userRepo.save(user);
+  /** Ghi từng cột (không `save` cả entity) để không ghi đè `token_version` nếu logout xen vào giữa */
+  private async refreshGoogleProfile(user: User, googleUser: GoogleUserPayload): Promise<User> {
+    const profile = {
+      name: googleUser.name || user.name,
+      image: googleUser.picture || user.image,
+      provider: 'google',
+      providerId: googleUser.sub,
+    };
+    await this.userRepo.update(user.id, profile);
+    return Object.assign(user, profile);
   }
 
   private get jwtSecret(): string {
@@ -139,7 +152,7 @@ export class AuthService {
   private signToken(user: User, type: JwtTokenType): string {
     const expiresIn =
       type === 'access' ? this.configService.get('JWT_EXPIRES_IN', '1d') : this.configService.get('JWT_REFRESH_EXPIRES_IN', '30d');
-    const payload: JwtPayload = { sub: user.id, email: user.email, role: user.role, type };
+    const payload: JwtPayload = { sub: user.id, email: user.email, role: user.role, type, tv: user.tokenVersion };
     return this.jwtService.sign(payload, { secret: this.jwtSecret, expiresIn: expiresIn as JwtSignOptions['expiresIn'] });
   }
 

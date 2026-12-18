@@ -55,6 +55,7 @@ GET    /api/admin/users                                 AUTH   USER_ADMIN_VIEW(1
 GET    /api/admin/users/:id                             AUTH   USER_ADMIN_VIEW(10000)
 PATCH  /api/admin/users/:id                             AUTH   USER_ADMIN_UPDATE(10001)
 POST   /api/auth/google                                 PUBLIC
+POST   /api/auth/logout                                 AUTH   AUTH_ME(1000)
 GET    /api/auth/me                                     AUTH   AUTH_ME(1000)
 GET    /api/auth/permissions                            AUTH   USER_ADMIN_VIEW(10000)
 POST   /api/auth/refresh                                PUBLIC

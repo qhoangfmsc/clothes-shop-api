@@ -86,6 +86,11 @@ export class UserService {
     };
   }
 
+  /** Thu hồi mọi access/refresh token của user: một UPDATE nguyên tử `token_version + 1`; gọi lặp lại vẫn an toàn */
+  async revokeTokens(userId: string): Promise<void> {
+    await this.userRepo.increment({ id: userId }, 'tokenVersion', 1);
+  }
+
   async update(id: string, dto: UpdateUserDto, currentUserId?: string) {
     const user = await this.userRepo.findOne({ where: { id } });
     if (!user) {
@@ -99,11 +104,14 @@ export class UserService {
       }
     }
 
-    if (dto.role !== undefined) user.role = dto.role;
-    if (dto.status !== undefined) user.status = dto.status;
-    if (dto.permissions !== undefined) user.permissions = dto.permissions;
+    const patch: Partial<Pick<User, 'role' | 'status' | 'permissions'>> = {};
+    if (dto.role !== undefined) patch.role = dto.role;
+    if (dto.status !== undefined) patch.status = dto.status;
+    if (dto.permissions !== undefined) patch.permissions = dto.permissions;
 
-    const saved = await this.userRepo.save(user);
+    // Ghi từng cột (không `save` cả entity) để không ghi đè `token_version` nếu logout xen vào giữa (spec auth/0004)
+    if (Object.keys(patch).length > 0) await this.userRepo.update(id, patch);
+    const saved = (await this.userRepo.findOne({ where: { id } })) ?? Object.assign(user, patch);
 
     return {
       data: {

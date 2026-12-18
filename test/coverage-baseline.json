@@ -30,6 +30,9 @@
     "GET /api/auth/me": {
       "error": "Chỉ có lỗi của guard (401/403, ma trận auth đã kiểm); 2201 không đến được qua HTTP vì JwtStrategy đã chặn user không tồn tại"
     },
+    "POST /api/auth/logout": {
+      "error": "Không có input; chỉ có lỗi của guard (401/403, ma trận auth đã kiểm), gọi lặp lại vẫn thành công nên không có ca lỗi nghiệp vụ"
+    },
     "GET /api/auth/permissions": {
       "error": "Không có input; chỉ có lỗi của guard (401/403, ma trận auth đã kiểm)"
     },

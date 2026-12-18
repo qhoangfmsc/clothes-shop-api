@@ -3,7 +3,7 @@ import { Permissions } from '@common/decorator/permissions.decorator';
 import { Public } from '@common/decorator/public.decorator';
 import { RateLimit } from '@common/decorator/rate-limit.decorator';
 import { Permission } from '@common/permissions/permissions.constant';
-import { Body, Controller, Get, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { User } from '../user/user.entity';
 import { AuthService } from './auth.service';
@@ -36,6 +36,15 @@ export class AuthController {
   @ApiOperation({ summary: 'Refresh access token' })
   async refresh(@Body() dto: RefreshTokenDto) {
     return this.authService.refreshToken(dto.refreshToken);
+  }
+
+  @Post('logout')
+  @HttpCode(HttpStatus.OK)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Logout: revoke every access and refresh token of the current user (all devices)' })
+  @Permissions(Permission.AUTH_ME)
+  async logout(@CurrentUser() user: User) {
+    return this.authService.logout(user.id);
   }
 
   @Get('permissions')

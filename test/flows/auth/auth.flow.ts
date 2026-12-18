@@ -368,6 +368,144 @@ describe('Flow: auth', () => {
     });
   });
 
+  describe('POST /api/auth/logout', () => {
+    const logout = (token?: string) => {
+      const req = t.api.post('/api/auth/logout');
+      return token ? req.set({ Authorization: `Bearer ${token}` }) : req;
+    };
+    const versionOf = (id: string) =>
+      rows<{ token_version: number }>('SELECT token_version FROM users WHERE id = $1', [id]).then((r) => r[0].token_version);
+    const loginAs = async (user: User) => {
+      idTokenIs(googlePayload({ email: user.email, sub: 'g-logout' }));
+      return (await login(ID_TOKEN).expect(201)).body as { accessToken: string; refreshToken: string };
+    };
+
+    it('revokes the access and refresh token of that user (tokens issued before `tv` existed) and answers 200 { success: true }', async () => {
+      const user = await b.user();
+      const [access, refreshToken] = [tokenOf(user), tokenOf(user, { type: 'refresh' })];
+      await me(access).expect(200);
+      await refresh(refreshToken).expect(201);
+
+      const res = await logout(access).expect(200);
+
+      expect(res.body).toEqual({ success: true });
+      expect(await versionOf(user.id)).toBe(1);
+      const staleAccess = await me(access);
+      expect(error(staleAccess)).toEqual({ status: 401, errorCode: undefined, message: 'Invalid access token' });
+      expect(error(await refresh(refreshToken))).toEqual({ status: 401, errorCode: 2202, message: 'Invalid refresh token' });
+    });
+
+    it('revokes tokens carrying the current `tv` and leaves other users untouched', async () => {
+      const [user, other] = [await b.user(), await b.user()];
+      const mine = await loginAs(user);
+      const theirs = { access: tokenOf(other), refresh: tokenOf(other, { type: 'refresh' }) };
+      expect(t.jwt.decode(mine.accessToken)).toMatchObject({ tv: 0 });
+
+      await logout(mine.accessToken).expect(200);
+
+      await me(mine.accessToken).expect(401);
+      expect(error(await refresh(mine.refreshToken))).toMatchObject({ status: 401, errorCode: 2202 });
+      await me(theirs.access).expect(200);
+      await refresh(theirs.refresh).expect(201);
+      expect(await versionOf(other.id)).toBe(0);
+    });
+
+    it('lets the user log in again after a logout with fresh tokens that work, while the old ones stay dead', async () => {
+      const user = await b.user();
+      const first = await loginAs(user);
+      await logout(first.accessToken).expect(200);
+
+      const second = await loginAs(user);
+
+      expect(t.jwt.decode(second.accessToken)).toMatchObject({ tv: 1 });
+      expect(t.jwt.decode(second.refreshToken)).toMatchObject({ tv: 1 });
+      await me(second.accessToken).expect(200);
+      const renewed = await refresh(second.refreshToken).expect(201);
+      expect(t.jwt.decode(renewed.body.accessToken)).toMatchObject({ tv: 1 });
+      await me(first.accessToken).expect(401);
+      expect(error(await refresh(first.refreshToken))).toMatchObject({ status: 401, errorCode: 2202 });
+    });
+
+    it('succeeds again on a repeated logout with a fresh token, and the version grows by one each time', async () => {
+      const user = await b.user();
+      await logout((await loginAs(user)).accessToken).expect(200);
+      await logout((await loginAs(user)).accessToken).expect(200);
+
+      expect(await versionOf(user.id)).toBe(2);
+    });
+
+    it('rejects the second logout made with the already revoked token', async () => {
+      const user = await b.user();
+      const token = tokenOf(user);
+      await logout(token).expect(200);
+
+      expect((await logout(token)).status).toBe(401);
+      expect(await versionOf(user.id)).toBe(1);
+    });
+
+    it('never loses a bump when two logouts run at once', async () => {
+      const user = await b.user();
+      const token = tokenOf(user);
+
+      const results = await Promise.all([logout(token), logout(token), logout(token)]);
+
+      const accepted = results.filter((res) => res.status === 200).length;
+      expect(accepted).toBeGreaterThanOrEqual(1);
+      expect(results.every((res) => [200, 401].includes(res.status))).toBe(true);
+      expect(await versionOf(user.id)).toBe(accepted);
+    });
+
+    it('answers 401 without a token, with a refresh token, with a token signed for a stale version, and with a garbage token', async () => {
+      const user = await b.user();
+      await t.dataSource.query('UPDATE users SET token_version = 2 WHERE id = $1', [user.id]);
+
+      expect((await logout()).status).toBe(401);
+      expect((await logout(tokenOf(user, { type: 'refresh', tv: 2 }))).status).toBe(401);
+      expect((await logout(tokenOf(user, { tv: 1 }))).status).toBe(401);
+      expect((await logout('not-a-jwt')).status).toBe(401);
+      expect(await versionOf(user.id)).toBe(2);
+    });
+
+    it('answers 403 / 9001 when the user lost AUTH_ME, and does not touch the version', async () => {
+      const user = await b.user({ permissions: [] });
+
+      const res = await logout(tokenOf(user));
+
+      expect(error(res)).toMatchObject({ status: 403, errorCode: 9001 });
+      expect(await versionOf(user.id)).toBe(0);
+    });
+
+    it('works for an admin', async () => {
+      const admin = await b.admin();
+
+      await logout(tokenOf(admin)).expect(200);
+
+      expect(await versionOf(admin.id)).toBe(1);
+    });
+
+    it('does not rewind the version when the profile is refreshed by login or edited by an admin', async () => {
+      const [user, admin] = [await b.user(), await b.admin()];
+      await t.dataSource.query('UPDATE users SET token_version = 5 WHERE id = $1', [user.id]);
+      idTokenIs(googlePayload({ email: user.email, name: 'Tên mới', sub: 'g-new' }));
+      await login(ID_TOKEN).expect(201);
+      await t.api
+        .patch(`/api/admin/users/${user.id}`)
+        .set(bearer(t, admin))
+        .send({ permissions: [1000] })
+        .expect(200);
+
+      expect(await versionOf(user.id)).toBe(5);
+    });
+
+    it('is protected by CK_users_token_version in the database', async () => {
+      const user = await b.user();
+
+      await expect(t.dataSource.query('UPDATE users SET token_version = -1 WHERE id = $1', [user.id])).rejects.toMatchObject({
+        message: expect.stringContaining('CK_users_token_version'),
+      });
+    });
+  });
+
   describe('GET /api/auth/permissions', () => {
     it('lists every permission code with its name for an admin', async () => {
       const admin = await b.admin();

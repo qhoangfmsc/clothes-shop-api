@@ -1,31 +1,32 @@
 # auth (`src/modules/auth`)
 
-> Cập nhật lần cuối: 2026-12-16
+> Cập nhật lần cuối: 2026-12-18
 
 ## 1. Tổng quan
 
-Module xác thực: đăng nhập bằng Google, phát hành JWT access/refresh token, cung cấp thông tin phiên hiện tại và danh sách mã permission. Không có bảng riêng — dùng bảng `users` của module user.
+Module xác thực: đăng nhập bằng Google, phát hành JWT access/refresh token, đăng xuất có thu hồi token phía máy chủ, cung cấp thông tin phiên hiện tại và danh sách mã permission. Không có bảng riêng — dùng bảng `users` của module user.
 
 | Mục | Giá trị |
 |---|---|
 | Thư mục | `src/modules/auth` |
 | Route prefix | `/api/auth` |
 | Bảng DB | `users` (qua `TypeOrmModule.forFeature([User])`) |
-| Module phụ thuộc | `user` (entity `User`), `@nestjs/jwt`, `@nestjs/passport`, `google-auth-library` |
+| Module phụ thuộc | `user` (entity `User`, `UserService.revokeTokens`), `@nestjs/jwt`, `@nestjs/passport`, `google-auth-library` |
 | Export | `AuthService` |
 
 ## 2. Mục đích & nghiệp vụ phục vụ
 
 - Khách đăng nhập bằng tài khoản Google; lần đầu tự tạo user (role `user`, permission mặc định).
-- Cấp token để gọi các API cần JWT; làm mới access token bằng refresh token.
+- Cấp token để gọi các API cần JWT; làm mới access token bằng refresh token; đăng xuất thu hồi mọi token đã phát hành cho tài khoản (spec auth/0004).
 - `JwtStrategy` là nơi xác thực mọi request có JWT (do `JwtAuthGuard` toàn cục gọi) và gắn entity `User` vào `request.user`.
 
 ## 3. Submodule & chức năng
 
 | Submodule | File | Truy cập | Chức năng |
 |---|---|---|---|
-| Auth API | `auth.controller.ts` | Public / JWT | Đăng nhập Google, refresh, `me`, liệt kê permission |
-| Auth service | `auth.service.ts` | — | Upsert user, ký token, chuẩn hoá dữ liệu user trả về |
+| Auth API | `auth.controller.ts` | Public / JWT | Đăng nhập Google, refresh, đăng xuất, `me`, liệt kê permission |
+| Auth service | `auth.service.ts` | — | Upsert user, ký token, thu hồi token (`logout`), chuẩn hoá dữ liệu user trả về |
+| Token util | `auth.util.ts` | — | `isTokenVersionCurrent`: luật so khớp thế hệ token dùng chung cho access và refresh |
 | Google verifier | `google-auth.service.ts` | — | Xác thực idToken / đổi auth code / gọi userinfo bằng access token |
 | JWT strategy | `jwt.strategy.ts` | — | Verify JWT, nạp user từ DB, chặn user không `active` |
 
@@ -37,6 +38,7 @@ Module xác thực: đăng nhập bằng Google, phát hành JWT access/refresh 
 |---|---|---|---|
 | POST | `/api/auth/google` | Public | Đăng nhập Google, body `{ idToken }` |
 | POST | `/api/auth/refresh` | Public | Làm mới access token, body `{ refreshToken }` |
+| POST | `/api/auth/logout` | JWT + `AUTH_ME` | Đăng xuất: thu hồi mọi access/refresh token của tài khoản (mọi thiết bị) |
 | GET | `/api/auth/me` | JWT + `AUTH_ME` | Thông tin user hiện tại |
 | GET | `/api/auth/permissions` | JWT + `USER_ADMIN_VIEW` | Danh sách mọi permission `{ data: [{ code, name }] }` (suy từ enum `Permission`) |
 
@@ -48,17 +50,21 @@ Module xác thực: đăng nhập bằng Google, phát hành JWT access/refresh 
 
 **POST `/api/auth/refresh`** — body `RefreshTokenDto`: `refreshToken` (string, not empty). Response `{ accessToken, user }` (không phát hành refresh token mới). Mọi lỗi trong quá trình verify đều trả `401 Invalid refresh token`.
 
+**POST `/api/auth/logout`** — không body; header `Authorization: Bearer <access token>`. Response `200 { "success": true }` (không phải 201). Sau đó mọi access và refresh token đã phát hành cho tài khoản này (kể cả ở thiết bị khác) bị từ chối: gọi API bằng access token → `401 Invalid access token` (không `errorCode`), `POST /api/auth/refresh` → `401` / 2202. Gọi lại bằng chính access token vừa bị thu hồi → 401 (đăng nhập lại rồi gọi tiếp thì 200). Không có token → 401; thiếu quyền `AUTH_ME` → 403 / 9001. Không có ca lỗi nghiệp vụ riêng.
+
 **GET `/api/auth/me`** — response `{ user }` (cùng dạng user đã chuẩn hoá). User không tồn tại → `401 User not found`.
 
 ### 4.2 Dữ liệu
 
-Dùng bảng `users` — xem [user](user.md). Module chỉ đọc/ghi các cột `email`, `name`, `image`, `provider`, `provider_id`, `role`, `permissions`, `status`.
+Dùng bảng `users` — xem [user](user.md). Module chỉ đọc/ghi các cột `email`, `name`, `image`, `provider`, `provider_id`, `role`, `permissions`, `status`, `token_version`.
+
+`users.token_version` (integer NOT NULL default 0, `CK_users_token_version >= 0`): số thế hệ token; `logout` tăng 1. Không trả ra API.
 
 ### 4.3 Validation (3 tầng)
 
 - **DTO**: `idToken`, `refreshToken` là `IsString` + `IsNotEmpty`.
 - **Service**: verify token Google/JWT; user không tìm thấy hoặc `status !== 'active'` → `401`.
-- **DB**: `users.email` UNIQUE; CHECK `role`, `status` (xem module user).
+- **DB**: `users.email` UNIQUE; CHECK `role`, `status`, `token_version >= 0` (xem module user).
 
 ### 4.4 Luồng xử lý & quy tắc nghiệp vụ
 
@@ -83,14 +89,18 @@ Dùng bảng `users` — xem [user](user.md). Module chỉ đọc/ghi các cột
 
 | Token | Secret | Hết hạn | Payload |
 |---|---|---|---|
-| access | `JWT_SECRET` | `JWT_EXPIRES_IN` (mặc định `1d`) | `{ sub: userId, email, role, type: 'access' }` |
-| refresh | `JWT_SECRET` | `JWT_REFRESH_EXPIRES_IN` (mặc định `30d`) | `{ sub: userId, email, role, type: 'refresh' }` |
+| access | `JWT_SECRET` | `JWT_EXPIRES_IN` (mặc định `1d`) | `{ sub: userId, email, role, type: 'access', tv }` |
+| refresh | `JWT_SECRET` | `JWT_REFRESH_EXPIRES_IN` (mặc định `30d`) | `{ sub: userId, email, role, type: 'refresh', tv }` |
 
 Claim `type` (định nghĩa ở `auth.constant.ts`: `JwtTokenType`, `JwtPayload`) phân biệt hai loại token. Token cũ không có claim `type` bị từ chối ở cả hai nơi dùng token.
 
-**Xác thực mỗi request (`JwtStrategy.validate`)**: lấy Bearer token, verify (không bỏ qua hết hạn), yêu cầu `payload.type === 'access'` (refresh token hoặc token không có `type` → `401 Invalid access token`), tìm user theo `payload.sub`; không có hoặc `status !== 'active'` → `401 User not found or disabled`; trả entity `User` (có `role`, `permissions`) làm `request.user`.
+Claim `tv` = `users.token_version` lúc ký. Token chỉ hợp lệ khi `(payload.tv ?? 0) === user.tokenVersion` (`isTokenVersionCurrent`): token phát hành trước khi có `tv` coi như 0 nên vẫn dùng được cho tới lần đăng xuất đầu tiên của tài khoản; đăng nhập lại sau logout cấp token mang `tv` mới.
 
-**Refresh (`refreshToken`)**: verify bằng `JWT_SECRET`, yêu cầu `payload.type === 'refresh'` (access token hoặc token không có `type` bị từ chối), tìm user theo `sub`, yêu cầu `status === 'active'`, ký access token mới.
+**Xác thực mỗi request (`JwtStrategy.validate`)**: lấy Bearer token, verify (không bỏ qua hết hạn), yêu cầu `payload.type === 'access'` (refresh token hoặc token không có `type` → `401 Invalid access token`), tìm user theo `payload.sub`; không có hoặc `status !== 'active'` → `401 User not found or disabled`; `tv` lệch `token_version` → `401 Invalid access token` (cùng chỗ ném với kiểm `type`); còn lại trả entity `User` (có `role`, `permissions`) làm `request.user`.
+
+**Refresh (`refreshToken`)**: verify bằng `JWT_SECRET`, yêu cầu `payload.type === 'refresh'` (access token hoặc token không có `type` bị từ chối), tìm user theo `sub`, yêu cầu `status === 'active'` và `tv` còn hiện hành, ký access token mới.
+
+**Đăng xuất (`AuthService.logout`)**: gọi `UserService.revokeTokens` (module user là chủ bảng `users`), một câu `UPDATE users SET token_version = token_version + 1 WHERE id = …` nguyên tử (`Repository.increment`), không đọc rồi ghi, không transaction nhiều bước; nhiều lần gọi đồng thời không mất lần tăng. Đăng xuất là **mọi thiết bị** của tài khoản, không có đăng xuất từng thiết bị. Để lần tăng không bị ghi đè, các chỗ ghi `users` sau khi tải entity (`refreshGoogleProfile` khi đăng nhập lại, `UserService.update`) ghi từng cột bằng `update()` thay vì `save()` cả entity.
 
 Giới hạn tần suất: `POST /api/auth/google` và `POST /api/auth/refresh` bị giới hạn chặt (`RATE_LIMIT_AUTH_PER_MINUTE`, mặc định 10/phút/IP); vượt → 429 / 9201 (xem [common](common.md) 4.3).
 
@@ -102,12 +112,12 @@ Lỗi nghiệp vụ dùng `throwAppError` (HTTP 401, enum `EAuthErrorCode`, ti�
 |---|---|---|---|
 | 2201 | `AUTH_USER_NOT_FOUND` | `User not found` | `GET /me` với user không còn tồn tại |
 | 2203 | `AUTH_USER_DISABLED` | `User account is disabled` | Đăng nhập Google của user `status = 'disabled'` — HTTP **403**, không phát hành token, không cập nhật hồ sơ (spec auth/0002) |
-| 2202 | `AUTH_REFRESH_TOKEN_INVALID` | `Invalid refresh token` | Refresh thất bại vì bất kỳ lý do nào: token hỏng/hết hạn/sai secret, không phải refresh token, user không tồn tại hoặc bị khoá, lỗi DB khi tra user |
+| 2202 | `AUTH_REFRESH_TOKEN_INVALID` | `Invalid refresh token` | Refresh thất bại vì bất kỳ lý do nào: token hỏng/hết hạn/sai secret, không phải refresh token, user không tồn tại hoặc bị khoá, token đã bị thu hồi bởi đăng xuất (`tv` lệch), lỗi DB khi tra user |
 | 2210 | `AUTH_GOOGLE_TOKEN_INVALID` | `Invalid Google token` · `Invalid Google token: missing email` · `Google user info missing email` · `Google access token was not issued for this app` | ID token sai hoặc thiếu email; userinfo thiếu email; access token cấp cho client khác |
 | 2211 | `AUTH_GOOGLE_EXCHANGE_FAILED` | `Failed to exchange authorization code` · `No token received from Google` | Đổi auth code thất bại hoặc không trả token nào |
 | 2212 | `AUTH_GOOGLE_VERIFY_FAILED` | `Failed to fetch Google user info` · `Failed to verify Google access token` | Access token Google không hợp lệ (tokeninfo hoặc userinfo thất bại) |
 
-`JwtStrategy.validate` (xác thực mỗi request) cố ý vẫn ném `UnauthorizedException` thô (HTTP 401, **không có** `errorCode`): `Invalid access token` khi gọi API bằng refresh token hoặc token không có `type: 'access'`; `User not found or disabled` khi user không tồn tại/bị khoá. Nhờ đó 401 của guard phân biệt được với 401 nghiệp vụ (có `errorCode`).
+`JwtStrategy.validate` (xác thực mỗi request) cố ý vẫn ném `UnauthorizedException` thô (HTTP 401, **không có** `errorCode`): `Invalid access token` khi gọi API bằng refresh token, token không có `type: 'access'`, hoặc access token đã bị thu hồi bởi đăng xuất (`tv` lệch); `User not found or disabled` khi user không tồn tại/bị khoá. Nhờ đó 401 của guard phân biệt được với 401 nghiệp vụ (có `errorCode`).
 
 Lỗi permission (9001/9002) do `PermissionsGuard` phát sinh — xem [common](common.md).
 
@@ -123,9 +133,10 @@ Lỗi permission (9001/9002) do `PermissionsGuard` phát sinh — xem [common](c
 - `AuthService tokens`: access/refresh có claim `type` khác nhau; refresh token đổi được access token mới; access token và token cũ không có `type` bị từ chối khi refresh; user bị `disabled` bị từ chối.
 - `JwtStrategy.validate`: nhận access token; từ chối refresh token và payload không có `type`.
 - `AuthService tokens` (tiếp): mọi nguyên nhân refresh thất bại đều trả 401 / 2202 `Invalid refresh token` (access token, token cũ không có `type`, user bị khoá, user không tồn tại, chuỗi rác); `getMe` với user không còn tồn tại → 401 / 2201.
+- `auth.service.spec.ts` (tiếp, thu hồi): token mang `tv` của user; refresh và `JwtStrategy.validate` từ chối khi version đã tăng; token cũ không có `tv` còn dùng được khi version 0 và mất hiệu lực sau logout; `logout` gọi `UserService.revokeTokens` đúng user và lặp lại vẫn `{ success: true }`. `auth.util.spec.ts`: `isTokenVersionCurrent` (khớp, lệch, thiếu `tv` = 0).
 - `google-auth.service.spec.ts` (Google giả bằng mock `OAuth2Client` và `fetch`): `verifyIdToken` (hợp lệ, thiếu email, lỗi thư viện → 2210), `exchangeAuthCode` (không có token, lỗi thư viện → 2211; lỗi của `id_token` giữ nguyên mã 2210, không bị bọc lại), `verifyAccessToken` (đúng audience thì đọc userinfo; sai audience hoặc thiếu `GOOGLE_CLIENT_ID` → 2210 và không gọi userinfo; tokeninfo lỗi → 2212), `fetchUserInfo` (hợp lệ, phản hồi không OK và lỗi mạng → 2212, thiếu email → 2210); mọi lỗi HTTP 401.
 
-- Flow test trên Postgres thật: `test/flows/auth/auth.flow.ts` (batch 20; Google giả ở biên bằng `jest.spyOn(OAuth2Client.prototype, 'verifyIdToken' | 'getToken')` và `jest.spyOn(globalThis, 'fetch')`) — đăng nhập (tạo user lần đầu với role/permission/status mặc định và token đúng hạn 1 ngày/30 ngày, đăng nhập lại cập nhật tên/ảnh/providerId nhưng giữ role/permission/status, tên/ảnh rỗng từ Google không ghi đè, phân loại ID token / mã đổi token / access token, 2210/2211/2212 và không tạo user, validation); refresh (access token mới, không có refresh token mới, 2202 cho mọi nguyên nhân, dừng khi user bị khoá); `me` (hồ sơ, theo dõi đổi permission ngay, 401 không `errorCode` cho refresh token/user bị khoá/đã xoá, 403 / 9001); `permissions` (admin thấy toàn bộ, khách 403 / 9001).
+- Flow test trên Postgres thật: `test/flows/auth/auth.flow.ts` (batch 20; Google giả ở biên bằng `jest.spyOn(OAuth2Client.prototype, 'verifyIdToken' | 'getToken')` và `jest.spyOn(globalThis, 'fetch')`) — đăng nhập (tạo user lần đầu với role/permission/status mặc định và token đúng hạn 1 ngày/30 ngày, đăng nhập lại cập nhật tên/ảnh/providerId nhưng giữ role/permission/status, tên/ảnh rỗng từ Google không ghi đè, phân loại ID token / mã đổi token / access token, 2210/2211/2212 và không tạo user, validation); refresh (access token mới, không có refresh token mới, 2202 cho mọi nguyên nhân, dừng khi user bị khoá); `logout` (thu hồi access và refresh token kể cả token cũ không có `tv`, user khác không bị ảnh hưởng, đăng nhập lại cấp token `tv` mới dùng được và token cũ vẫn chết, lặp lại thành công và version tăng đúng, gọi lại bằng token đã thu hồi → 401, ba logout đồng thời không mất lần tăng, 401 không/refresh/`tv` cũ/rác, 403 / 9001 khi mất `AUTH_ME`, admin dùng được, đăng nhập lại và admin sửa user không làm lùi version, `CK_users_token_version`); `me` (hồ sơ, theo dõi đổi permission ngay, 401 không `errorCode` cho refresh token/user bị khoá/đã xoá, 403 / 9001); `permissions` (admin thấy toàn bộ, khách 403 / 9001).
 
 ### 4.8 Lưu ý hiện trạng
 
@@ -134,4 +145,7 @@ Lỗi permission (9001/9002) do `PermissionsGuard` phát sinh — xem [common](c
 - Access token gửi từ client được kiểm audience (phải cấp cho `GOOGLE_CLIENT_ID` của BE); FE phải dùng cùng client ID. Auth code không cần kiểm vì token do BE tự đổi.
 - Cách phân loại credential coi chuỗi không phải JWT và ngắn hơn 200 ký tự là auth code, kể cả khi đó là access token.
 - Quyền của user được đọc từ cột `users.permissions` ở mỗi request, không nằm trong token.
+- Thu hồi token là theo tài khoản (mọi thiết bị) bằng `users.token_version`; không có danh sách phiên hay danh sách đen từng token. Admin khoá user hoặc đổi quyền không tự tăng `token_version` (khoá đã chặn bằng `status`, quyền đọc từ DB mỗi request).
+- User bị admin gỡ quyền `AUTH_ME` không gọi được `logout` (403 / 9001); user mặc định luôn có quyền này.
+- Chạy bản BE cũ sau khi đã có token bị thu hồi (`tv` > 0) thì token đó dùng lại được, vì bản cũ không kiểm `tv`.
 - `permission` danh sách trả bởi `/api/auth/permissions` gồm toàn bộ enum `Permission`, không lọc theo user.

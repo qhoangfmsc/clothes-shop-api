@@ -7,6 +7,8 @@ export interface BearerOptions {
   // số âm (vd '-1h') = token đã hết hạn
   expiresIn?: string;
   type?: JwtPayload['type'];
+  // thế hệ token (`tv`); bỏ trống = token kiểu cũ không có claim
+  tv?: number;
 }
 
 /** Header `Authorization` cho user; `options` để cố ý tạo token hỏng. */
@@ -16,6 +18,7 @@ export function bearer(
   options: BearerOptions = {},
 ): { Authorization: string } {
   const payload: JwtPayload = { sub: user.id, email: user.email, role: user.role, type: options.type ?? 'access' };
+  if (options.tv !== undefined) payload.tv = options.tv;
   const token = testApp.jwt.sign(payload, {
     secret: options.secret ?? process.env.JWT_SECRET,
     expiresIn: (options.expiresIn ?? '1h') as never,
