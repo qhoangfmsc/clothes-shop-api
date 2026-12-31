@@ -98,7 +98,7 @@ export function buildReturnTestKit(seed: Parameters<typeof createFakeManager>[0]
     createQueryBuilder: () => qb,
   };
   const shipping: any = { get: jest.fn(async () => ({ returnPolicy: { days: policyDays, description: '', conditions: [] } })) };
-  const refundService = new RefundService(dataSource, {} as any, {} as any);
+  const refundService = new RefundService(dataSource, {} as any, {} as any, { record: async () => undefined } as any);
   return { dataSource, shipping, refundService, returnRepo, manager, rows, calls };
 }
 

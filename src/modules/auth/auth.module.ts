@@ -4,12 +4,17 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { JwtModule, JwtSignOptions } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { AuditModule } from '../audit/audit.module';
+import { MailModule } from '../mail/mail.module';
 import { User } from '../user/user.entity';
 import { UserModule } from '../user/user.module';
+import { AdminLoginChallenge } from './admin-login-challenge.entity';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { GoogleAuthService } from './google-auth.service';
 import { JwtStrategy } from './jwt.strategy';
+import { TokenService } from './token.service';
+import { TwoFactorService } from './two-factor.service';
 
 @Module({
   imports: [
@@ -24,11 +29,13 @@ import { JwtStrategy } from './jwt.strategy';
         },
       }),
     }),
-    TypeOrmModule.forFeature([User]),
+    TypeOrmModule.forFeature([User, AdminLoginChallenge]),
     UserModule,
+    AuditModule,
+    MailModule,
   ],
   controllers: [AuthController],
-  providers: [AuthService, GoogleAuthService, JwtStrategy],
+  providers: [AuthService, TwoFactorService, TokenService, GoogleAuthService, JwtStrategy],
   exports: [AuthService],
 })
 export class AuthModule {}

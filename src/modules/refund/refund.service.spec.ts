@@ -113,7 +113,7 @@ function setup(seed: Parameters<typeof createFakeManager>[0]) {
   };
   const transactionRepo: any = { find: (opts: any) => manager.find(PaymentTransaction, opts) };
   const queries = new RefundQueryService(refundRepo, transactionRepo);
-  const service = new RefundService(dataSource, refundRepo, queries);
+  const service = new RefundService(dataSource, refundRepo, queries, { record: async () => undefined } as any);
   return { manager, service, queries, rows, calls, dataSource };
 }
 

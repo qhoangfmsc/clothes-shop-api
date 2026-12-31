@@ -126,14 +126,15 @@ describe('Flow: users (admin)', () => {
   });
 
   describe('PATCH /api/admin/users/:id', () => {
-    it('promotes a customer to admin, who can use admin routes at once', async () => {
+    it('promotes a customer to admin, whose old token stops working until they sign in with a code', async () => {
       const [admin, user] = [await b.admin(), await b.user()];
       expect((await t.api.get('/api/admin/users').set(bearer(t, user))).status).toBe(403);
 
       const res = await patch(admin, user.id, { role: 'admin' }).expect(200);
 
       expect(res.body.data).toMatchObject({ id: user.id, role: 'admin', status: 'active' });
-      await list(user).expect(200);
+      await list(user).expect(401);
+      await list(Object.assign(user, { role: 'admin' })).expect(200);
     });
 
     it('disables a user, whose tokens stop working at once (401) and who cannot refresh', async () => {

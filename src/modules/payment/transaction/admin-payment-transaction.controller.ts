@@ -1,3 +1,4 @@
+import { AdminOnly } from '@common/decorator/admin-only.decorator';
 import { CurrentUser } from '@common/decorator/current-user.decorator';
 import { Permissions } from '@common/decorator/permissions.decorator';
 import { Permission } from '@common/permissions/permissions.constant';
@@ -11,6 +12,7 @@ import { PaymentTransactionQueryService } from './payment-transaction-query.serv
 
 @ApiTags('Admin — Payments')
 @Controller('api/admin/payments')
+@AdminOnly()
 @ApiBearerAuth()
 export class AdminPaymentTransactionController {
   constructor(

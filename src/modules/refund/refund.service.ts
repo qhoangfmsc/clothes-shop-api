@@ -4,6 +4,8 @@ import { EOrderErrorCode, EPaymentErrorCode } from '@common/exceptions/error-cod
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, In, Repository } from 'typeorm';
+import type { AuditAction } from '../audit/audit.constant';
+import { AuditService } from '../audit/audit.service';
 import { Order } from '../order/shared/order.entity';
 import { markOrderRefunded } from '../order/shared/order-payment-state.util';
 import { PaymentAttempt } from '../payment/shared/payment-attempt.entity';
@@ -42,6 +44,7 @@ export class RefundService {
     @InjectRepository(Refund)
     private readonly refundRepo: Repository<Refund>,
     private readonly queryService: RefundQueryService,
+    private readonly auditService: AuditService,
   ) {}
 
   /**
@@ -106,7 +109,7 @@ export class RefundService {
     const amount = Math.min(wanted, remaining);
     if (amount <= 0) throwAppError(EPaymentErrorCode.REFUND_NOT_ALLOWED, 'There is nothing to refund');
 
-    return manager.save(
+    const refund = await manager.save(
       manager.create(Refund, {
         orderId,
         paymentAttemptId: attempt.id,
@@ -121,6 +124,8 @@ export class RefundService {
         note: null,
       }),
     );
+    await this.recordRefund('REFUND_REQUESTED', refund, manager);
+    return refund;
   }
 
   /** [Admin] Tạo yêu cầu hoàn cho đơn ĐÃ HUỶ mà đã thu tiền (đơn huỷ trước khi có luồng hoàn tiền, hoặc yêu cầu cũ đã bị từ chối) */
@@ -175,6 +180,7 @@ export class RefundService {
         await manager.save(refund);
         if (refundedAfter === paid) await markOrderRefunded(manager, order.id);
         if (refund.returnRequestId) await markReturnRefunded(manager, refund.returnRequestId);
+        await this.recordRefund('REFUND_COMPLETED', refund, manager);
       });
     } catch (error) {
       // Hai khoản hoàn (hai đơn khác nhau) cùng được ghi một mã giao dịch ngân hàng cùng lúc: chốt chặn là UNIQUE ở DB
@@ -202,8 +208,14 @@ export class RefundService {
       refund.note = dto.note;
       await manager.save(refund);
       if (refund.returnRequestId) await reopenReturnAfterRefundRejected(manager, refund.returnRequestId);
+      await this.recordRefund('REFUND_REJECTED', refund, manager);
     });
     return { data: await this.queryService.getAdminView(refundId) };
+  }
+
+  private recordRefund(action: AuditAction, refund: Refund, manager: EntityManager) {
+    const metadata = { orderId: refund.orderId, amountVnd: refund.amount, reason: refund.reason };
+    return this.auditService.record({ action, targetType: 'refund', targetId: refund.id, metadata }, manager);
   }
 
   /**

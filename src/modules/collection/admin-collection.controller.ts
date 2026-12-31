@@ -1,3 +1,4 @@
+import { AdminOnly } from '@common/decorator/admin-only.decorator';
 import { Permissions } from '@common/decorator/permissions.decorator';
 import { Permission } from '@common/permissions/permissions.constant';
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
@@ -8,6 +9,7 @@ import { CreateCollectionDto, UpdateCollectionDto } from './dtos/collection.dto'
 
 @ApiTags('Admin — Collections')
 @Controller('api/admin/collections')
+@AdminOnly()
 @ApiBearerAuth()
 export class AdminCollectionController {
   constructor(private readonly collectionService: CollectionService) {}

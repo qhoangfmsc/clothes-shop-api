@@ -1,3 +1,4 @@
+import { AdminOnly } from '@common/decorator/admin-only.decorator';
 import { CurrentUser } from '@common/decorator/current-user.decorator';
 import { Permissions } from '@common/decorator/permissions.decorator';
 import { Permission } from '@common/permissions/permissions.constant';
@@ -9,6 +10,7 @@ import { OrderStatusService } from './order-status.service';
 
 @ApiTags('Admin — Orders')
 @Controller('api/admin/orders')
+@AdminOnly()
 @ApiBearerAuth()
 export class AdminOrderStatusController {
   constructor(private readonly statusService: OrderStatusService) {}

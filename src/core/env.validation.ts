@@ -43,6 +43,10 @@ export function validateEnv(config: Record<string, unknown>): Record<string, unk
       'GOOGLE_CLIENT_ID',
       'SEPAY_WEBHOOK_SECRET',
       'SEPAY_RECEIVING_ACCOUNT',
+      'GMAIL_CLIENT_ID',
+      'GMAIL_CLIENT_SECRET',
+      'GMAIL_REFRESH_TOKEN',
+      'GMAIL_SENDER',
     ]) {
       if (isBlank(config[key])) problems.push(`${key}: bắt buộc ở production`);
     }

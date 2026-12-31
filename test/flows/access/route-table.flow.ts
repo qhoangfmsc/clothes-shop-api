@@ -42,6 +42,10 @@ describe('Route table: discovery, snapshot and invariants', () => {
     expect(labels(admin.filter((route) => route.permissions.some((code) => DEFAULT_USER_PERMISSIONS.includes(code))))).toEqual([]);
   });
 
+  it('marks every /api/admin route @AdminOnly, and no other route', () => {
+    expect(labels(routes.filter((route) => route.path.startsWith('/api/admin') !== route.adminOnly))).toEqual([]);
+  });
+
   it('only uses permission codes that exist in the Permission enum', () => {
     const known = new Set(Object.values(Permission).filter((value) => typeof value === 'number'));
     expect(labels(routes.filter((route) => route.permissions.some((code) => !known.has(code))))).toEqual([]);

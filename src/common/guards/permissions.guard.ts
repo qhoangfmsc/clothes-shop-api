@@ -1,3 +1,4 @@
+import { ADMIN_ONLY_KEY } from '@common/decorator/admin-only.decorator';
 import { PERMISSIONS_KEY } from '@common/decorator/permissions.decorator';
 import { IS_PUBLIC_KEY } from '@common/decorator/public.decorator';
 import { throwAppError } from '@common/exceptions/app.exception';
@@ -15,6 +16,7 @@ import { User } from '@/user/user.entity';
  * - Route có @Permissions(...) → kiểm tra user có ít nhất 1 permission yêu cầu
  * - Route không có @Permissions() và không @Public() → từ chối (force explicit)
  * - Admin (role='admin') → luôn luôn cho phép
+ * - Route có @AdminOnly() → mọi user khác bị từ chối, dù có permission
  */
 @Injectable()
 export class PermissionsGuard implements CanActivate {
@@ -33,6 +35,10 @@ export class PermissionsGuard implements CanActivate {
     // Admin có toàn quyền
     if (user?.role === 'admin') {
       return true;
+    }
+
+    if (this.reflector.getAllAndOverride<boolean>(ADMIN_ONLY_KEY, [context.getHandler(), context.getClass()])) {
+      throwAppError(EPermissionErrorCode.PERMISSION_DENIED, 'Bạn không có quyền truy cập tài nguyên này', HttpStatus.FORBIDDEN);
     }
 
     // Lấy danh sách permission yêu cầu từ metadata

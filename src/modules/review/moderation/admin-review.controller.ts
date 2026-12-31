@@ -1,3 +1,4 @@
+import { AdminOnly } from '@common/decorator/admin-only.decorator';
 import { CurrentUser } from '@common/decorator/current-user.decorator';
 import { Permissions } from '@common/decorator/permissions.decorator';
 import { Permission } from '@common/permissions/permissions.constant';
@@ -12,6 +13,7 @@ import { ReviewModerationQueryService } from './review-moderation-query.service'
 
 @ApiTags('Admin — Reviews')
 @Controller('api/admin/reviews')
+@AdminOnly()
 @ApiBearerAuth()
 export class AdminReviewController {
   constructor(

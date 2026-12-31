@@ -27,6 +27,15 @@ export class GoogleAuthService {
     this.client = new OAuth2Client(this.clientId, this.clientSecret);
   }
 
+  /** Tự nhận loại credential: authorization code, ID token (JWT 3 phần) hoặc access token */
+  async resolve(credential: string): Promise<GoogleUserPayload> {
+    const isJwt = credential.split('.').length === 3;
+    const isAuthCode = credential.startsWith('4/') || (credential.length < 200 && !isJwt);
+
+    if (isAuthCode) return this.exchangeAuthCode(credential);
+    return isJwt ? this.verifyIdToken(credential) : this.verifyAccessToken(credential);
+  }
+
   /**
    * Verify Google idToken and extract user payload.
    */

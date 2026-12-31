@@ -13,6 +13,10 @@ const production = (overrides: Record<string, unknown> = {}) => ({
   GOOGLE_CLIENT_ID: 'client-id',
   SEPAY_WEBHOOK_SECRET: 'whsec',
   SEPAY_RECEIVING_ACCOUNT: '0123456789',
+  GMAIL_CLIENT_ID: 'mail-client',
+  GMAIL_CLIENT_SECRET: 'mail-secret',
+  GMAIL_REFRESH_TOKEN: 'mail-refresh',
+  GMAIL_SENDER: 'shop@example.com',
   ...overrides,
 });
 const message = (config: Record<string, unknown>) => {
@@ -56,6 +60,10 @@ describe('validateEnv', () => {
     'POSTGRES_DATABASE',
     'GOOGLE_CLIENT_ID',
     'SEPAY_WEBHOOK_SECRET',
+    'GMAIL_CLIENT_ID',
+    'GMAIL_CLIENT_SECRET',
+    'GMAIL_REFRESH_TOKEN',
+    'GMAIL_SENDER',
     'SEPAY_RECEIVING_ACCOUNT',
     'CORS_ORIGINS',
   ])('refuses production without %s', (key) => {

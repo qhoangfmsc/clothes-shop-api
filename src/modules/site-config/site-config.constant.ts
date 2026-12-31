@@ -34,3 +34,5 @@ export const SITE_CONFIG_KEY_TYPE: Record<SiteConfigKey, SiteConfigType> = {
   [SiteConfigKey.SHIPPING_CONFIG]: SiteConfigType.SHIPPING,
   [SiteConfigKey.EXCHANGE_RATE]: SiteConfigType.CURRENCY,
 };
+
+export const PRICING_CONFIG_KEYS: readonly SiteConfigKey[] = [SiteConfigKey.SHIPPING_CONFIG, SiteConfigKey.EXCHANGE_RATE];

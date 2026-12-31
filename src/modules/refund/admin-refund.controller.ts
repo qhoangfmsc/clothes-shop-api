@@ -1,3 +1,4 @@
+import { AdminOnly } from '@common/decorator/admin-only.decorator';
 import { CurrentUser } from '@common/decorator/current-user.decorator';
 import { Permissions } from '@common/decorator/permissions.decorator';
 import { Permission } from '@common/permissions/permissions.constant';
@@ -13,6 +14,7 @@ import { RefundQueryService } from './refund-query.service';
 
 @ApiTags('Admin — Refunds')
 @Controller('api/admin/refunds')
+@AdminOnly()
 @ApiBearerAuth()
 export class AdminRefundController {
   constructor(

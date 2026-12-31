@@ -1,3 +1,4 @@
+import { AdminOnly } from '@common/decorator/admin-only.decorator';
 import { Permissions } from '@common/decorator/permissions.decorator';
 import { Permission } from '@common/permissions/permissions.constant';
 import { Controller, Get, Param } from '@nestjs/common';
@@ -6,6 +7,7 @@ import { PaymentOverviewService } from './payment-overview.service';
 
 @ApiTags('Admin — Payments')
 @Controller('api/admin/payments')
+@AdminOnly()
 @ApiBearerAuth()
 export class AdminPaymentOverviewController {
   constructor(private readonly overviewService: PaymentOverviewService) {}
