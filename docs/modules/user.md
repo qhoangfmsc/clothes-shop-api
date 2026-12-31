@@ -1,6 +1,6 @@
 # user (`src/modules/user`)
 
-> Cập nhật lần cuối: 2026-12-18
+> Cập nhật lần cuối: 2026-12-31
 
 ## 1. Tổng quan
 
@@ -11,7 +11,7 @@ Chứa entity `User` (bảng `users`) mà mọi module khác tham chiếu, và A
 | Thư mục | `src/modules/user` |
 | Route prefix | `/api/admin/users` |
 | Bảng DB | `users` |
-| Module phụ thuộc | không |
+| Module phụ thuộc | `audit` (`AuditService`) |
 | Export | `TypeOrmModule` (repository `User`), `UserService` |
 
 ## 2. Mục đích & nghiệp vụ phục vụ
@@ -24,7 +24,7 @@ Chứa entity `User` (bảng `users`) mà mọi module khác tham chiếu, và A
 
 | Submodule | Controller | Route prefix | Truy cập | Chức năng |
 |---|---|---|---|---|
-| Admin users | `admin-user.controller.ts` | `/api/admin/users` | JWT + permission | Danh sách (search/filter/sort/phân trang), chi tiết, cập nhật role/status/permissions |
+| Admin users | `admin-user.controller.ts` | `/api/admin/users` | JWT, chỉ `role=admin` | Danh sách (search/filter/sort/phân trang), chi tiết, cập nhật role/status/permissions |
 
 Không có endpoint tạo/xoá user (user chỉ được tạo qua đăng nhập Google).
 
@@ -95,6 +95,8 @@ Các bảng khác trỏ tới `users`: `addresses`, `wishlists`, `carts` (ON DEL
 - **revokeTokens(userId)** (export cho `auth`): `increment` nguyên tử `token_version`, dùng cho `POST /api/auth/logout`.
 - **update** ghi từng cột bằng `update()` (không `save()` cả entity) rồi đọc lại để trả response, để không ghi đè `token_version` nếu user đăng xuất xen vào giữa (spec auth/0004).
 - Giá trị mới của `role`/`permissions` có hiệu lực ngay ở request kế tiếp vì `JwtStrategy` nạp user từ DB mỗi request.
+
+`update` chạy trong một transaction, khoá dòng user (`findLocked`), ghi cột đổi và nhật ký cùng nhau: `USER_LOCKED`/`USER_UNLOCKED` khi `status` đổi, `USER_ACCESS_CHANGED` (kèm giá trị cũ, mới) khi `role` hoặc `permissions` đổi (`user-audit.util.ts`, xem [audit](audit.md)). User được nâng lên admin phải đăng nhập lại qua 2FA. `permissions` không mở được route `/api/admin` cho `role=user`.
 
 ### 4.5 Error code
 

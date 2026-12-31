@@ -1,6 +1,6 @@
 # refund (`src/modules/refund`)
 
-> Cập nhật lần cuối: 2026-10-25
+> Cập nhật lần cuối: 2026-12-31
 
 ## 1. Tổng quan
 
@@ -11,7 +11,7 @@ Module hoàn tiền: yêu cầu hoàn `REQUESTED` do huỷ đơn đã thanh toá
 | Thư mục | `src/modules/refund` |
 | Route prefix | `/api/admin/refunds` (admin) |
 | Bảng DB | `refunds` |
-| Module phụ thuộc | `order` (entity `Order`, khoá dòng đơn; `markOrderRefunded`); `return` (`markReturnRefunded`, `reopenReturnAfterRefundRejected`); `payment` (chỉ đọc entity `PaymentAttempt`, `PaymentTransaction` ở `payment/shared/`; `RefundModule` không import `PaymentModule`) |
+| Module phụ thuộc | `order` (entity `Order`, khoá dòng đơn; `markOrderRefunded`); `return` (`markReturnRefunded`, `reopenReturnAfterRefundRejected`); `payment` (chỉ đọc entity `PaymentAttempt`, `PaymentTransaction` ở `payment/shared/`; `RefundModule` không import `PaymentModule`); `audit` (`AuditService`) |
 | Export | `RefundService` (module [order](order.md) và [return](return.md) tạo khoản hoàn), `RefundQueryService` (module [order](order.md) và [pending-count](pending-count.md) đọc) |
 
 ## 2. Mục đích & nghiệp vụ phục vụ
@@ -24,7 +24,7 @@ Module hoàn tiền: yêu cầu hoàn `REQUESTED` do huỷ đơn đã thanh toá
 
 | Submodule | Controller | Route prefix | Truy cập | Chức năng |
 |---|---|---|---|---|
-| Hoàn tiền (admin) | `admin-refund.controller.ts` | `/api/admin/refunds` | JWT + permission | List yêu cầu hoàn tiền, tạo yêu cầu cho đơn đã huỷ mà đã thu tiền, ghi đã hoàn, từ chối hoàn |
+| Hoàn tiền (admin) | `admin-refund.controller.ts` | `/api/admin/refunds` | JWT, chỉ `role=admin` | List yêu cầu hoàn tiền, tạo yêu cầu cho đơn đã huỷ mà đã thu tiền, ghi đã hoàn, từ chối hoàn |
 
 ## 4. Chi tiết
 
@@ -98,6 +98,8 @@ Hằng `REFUND_STATUSES`, `REFUND_REASONS` ở `refund.constant.ts`.
 4. **Từ chối** (`rejectAdmin`): yêu cầu phải `REQUESTED`; ghi `status = REJECTED`, `processed_by`, `processed_at`, `note`. Đơn giữ `paid`; admin có thể tạo lại yêu cầu bằng bước 2. Khoản hoàn có `return_request_id`: yêu cầu trả hàng `RECEIVED` quay về `APPROVED` (`received_at` null, `shipping_refunded` false, `accepted_quantity` của các dòng về null) để cửa hàng nhận lại và tạo khoản mới.
 5. **Khách xem** (`listForCustomer`): các khoản của đơn, mới nhất trước, chỉ gồm `amountVnd`, `amountUsd` (theo tỷ giá chốt trên đơn), `status`, `reason`, `returnId` (null nếu không từ trả hàng), `createdAt`, `processedAt`, `bankReference` (không có `note`, người xử lý hay id nội bộ).
 
+
+Tạo yêu cầu (kể cả tự sinh từ huỷ đơn, trả hàng), hoàn tất và từ chối ghi `REFUND_REQUESTED`/`REFUND_COMPLETED`/`REFUND_REJECTED` (đơn, số VND, lý do) bằng cùng `EntityManager` với thay đổi ([audit](audit.md)).
 
 ### 4.5 Error code
 

@@ -1,6 +1,6 @@
 # site-config (`src/modules/site-config`)
 
-> Cập nhật lần cuối: 2026-10-23
+> Cập nhật lần cuối: 2026-12-31
 
 ## 1. Tổng quan
 
@@ -11,7 +11,7 @@ Module cấu hình theo `key`: các banner nội dung trang, cấu hình phí sh
 | Thư mục | `src/modules/site-config` |
 | Route prefix | `/api/site-config` (public), `/api/admin/site-config` (admin) |
 | Bảng DB | `site_configs` |
-| Module phụ thuộc | không |
+| Module phụ thuộc | `audit` (`AuditService`) |
 | Export | `SiteConfigService` |
 
 ## 2. Mục đích & nghiệp vụ phục vụ
@@ -23,7 +23,7 @@ Admin chỉnh nội dung hero/banner ở các vị trí cố định của trang
 | Submodule | Controller | Route prefix | Truy cập | Chức năng |
 |---|---|---|---|---|
 | Public | `site-config.controller.ts` | `/api/site-config` | `@Public()` | Lấy 1 config theo key |
-| Admin | `admin-site-config.controller.ts` | `/api/admin/site-config` | JWT + permission | Liệt kê key khả dụng, list config đã lưu, upsert, xoá |
+| Admin | `admin-site-config.controller.ts` | `/api/admin/site-config` | JWT, chỉ `role=admin` | Liệt kê key khả dụng, list config đã lưu, upsert, xoá |
 
 ## 4. Chi tiết
 
@@ -88,6 +88,8 @@ Migration `AddSiteConfig` seed 4 key banner với `value = '[]'`; migration `Add
 - **Delete**: không tìm thấy → `SITE_CONFIG_NOT_FOUND`; xoá dòng thật (sau đó public trả `data: null` cho key đó).
 - **Đọc cho BE**: `findValue(key)` trả `value` thô hoặc `null` (dùng bởi `ShippingConfigService`).
 - **Thêm key mới** nằm ở `SiteConfigKey` + `SITE_CONFIG_KEY_TYPE` (BE sở hữu registry; FE không tự tạo key); type mới cần migration mở rộng `CK_site_configs_type`.
+
+`upsert`/`delete` của `SHIPPING_CONFIG` và `EXCHANGE_RATE` ghi `PRICING_CONFIG_CHANGED` (giá trị cũ, mới) trong cùng transaction; giá trị không đổi và các key banner không ghi ([audit](audit.md)).
 
 ### 4.5 Error code
 

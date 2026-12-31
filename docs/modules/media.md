@@ -1,6 +1,6 @@
 # media (`src/modules/media`)
 
-> Cập nhật lần cuối: 2026-10-24
+> Cập nhật lần cuối: 2026-12-31
 
 ## 1. Tổng quan
 
@@ -23,7 +23,7 @@ Admin tải ảnh lên (ảnh sản phẩm, banner, hero…), xem thư viện �
 
 | Submodule | Controller | Route prefix | Truy cập | Chức năng |
 |---|---|---|---|---|
-| Admin media | `admin-media.controller.ts` | `/api/admin/media` | JWT + permission | Ping storage, list, upload 1 ảnh, xoá |
+| Admin media | `admin-media.controller.ts` | `/api/admin/media` | JWT, chỉ `role=admin` | Ping storage, list, upload 1 ảnh, xoá |
 
 ## 4. Chi tiết
 

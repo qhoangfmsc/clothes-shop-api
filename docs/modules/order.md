@@ -1,6 +1,6 @@
 # order (`src/modules/order`)
 
-> Cập nhật lần cuối: 2026-10-25
+> Cập nhật lần cuối: 2026-12-31
 
 ## 1. Tổng quan
 
@@ -29,8 +29,8 @@ Mỗi nhóm chức năng là một thư mục (cell, quy ước `docs/specs/comm
 | Cell | Thư mục | Controller | Route prefix | Truy cập | Chức năng |
 |---|---|---|---|---|---|
 | Đặt hàng | `checkout/` | `order-checkout.controller.ts` | `/api/orders` | JWT + permission | Báo giá (`quote`), checkout |
-| Đổi trạng thái | `status/` | `order-status.controller.ts`, `admin-order-status.controller.ts` | `/api/orders`, `/api/admin/orders` | JWT + permission | Khách huỷ đơn, admin cập nhật trạng thái |
-| Truy vấn | `query/` | `order-query.controller.ts`, `admin-order-query.controller.ts` | `/api/orders`, `/api/admin/orders` | JWT + permission | List (lọc status) và chi tiết cho khách; list toàn bộ và chi tiết cho admin; `countNeedsAction` |
+| Đổi trạng thái | `status/` | `order-status.controller.ts`, `admin-order-status.controller.ts` | `/api/orders`, `/api/admin/orders` | JWT + permission; route admin: chỉ `role=admin` | Khách huỷ đơn, admin cập nhật trạng thái |
+| Truy vấn | `query/` | `order-query.controller.ts`, `admin-order-query.controller.ts` | `/api/orders`, `/api/admin/orders` | JWT + permission; route admin: chỉ `role=admin` | List (lọc status) và chi tiết cho khách; list toàn bộ và chi tiết cho admin; `countNeedsAction` |
 | Dùng chung | `shared/` | — | — | — | Entity `Order`, `OrderItem`, hằng số và bảng chuyển trạng thái, presenter, `shared/order-payment-state.util.ts` |
 
 ## 4. Chi tiết

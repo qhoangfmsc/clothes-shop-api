@@ -1,6 +1,6 @@
 # review (`src/modules/review`)
 
-> Cập nhật lần cuối: 2026-10-25
+> Cập nhật lần cuối: 2026-12-31
 
 ## 1. Tổng quan
 
@@ -30,7 +30,7 @@ Mỗi nhóm chức năng là một thư mục (cell, quy ước `docs/specs/comm
 | Xem công khai | `public/` | `review-public.controller.ts` | `/api/reviews` | `@Public()` | List đánh giá theo sản phẩm, tổng hợp (điểm, phân bố, fit) |
 | Khách viết | `authoring/` | `review-authoring.controller.ts`, `my-review.controller.ts` | `/api/reviews`, `/api/my-reviews` | JWT + permission | Upload ảnh, tạo, sửa đánh giá; đánh giá của tôi, dòng hàng chờ đánh giá |
 | Bình chọn | `vote/` | `review-vote.controller.ts`, `my-review-votes.controller.ts` | `/api/reviews`, `/api/my-reviews` | JWT + permission | Bấm/bỏ "hữu ích", các đánh giá tôi đã bấm |
-| Kiểm duyệt | `moderation/` | `admin-review.controller.ts` | `/api/admin/reviews` | JWT + permission | List/chi tiết, ẩn/hiện, đặt/xoá phản hồi của cửa hàng, `countAwaitingReply` |
+| Kiểm duyệt | `moderation/` | `admin-review.controller.ts` | `/api/admin/reviews` | JWT, chỉ `role=admin` | List/chi tiết, ẩn/hiện, đặt/xoá phản hồi của cửa hàng, `countAwaitingReply` |
 | Dùng chung | `shared/` | — | — | — | Entity `Review`, `ReviewVote`, hằng số, `review-eligibility.util.ts`, `shared/review-view.util.ts`, `review-rating.util.ts` (khoá sản phẩm và tính lại điểm), `review-lookup.util.ts`, `review-sql.constant.ts` |
 
 ## 4. Chi tiết

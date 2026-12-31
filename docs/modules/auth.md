@@ -1,17 +1,17 @@
 # auth (`src/modules/auth`)
 
-> Cập nhật lần cuối: 2026-12-18
+> Cập nhật lần cuối: 2026-12-31
 
 ## 1. Tổng quan
 
-Module xác thực: đăng nhập bằng Google, phát hành JWT access/refresh token, đăng xuất có thu hồi token phía máy chủ, cung cấp thông tin phiên hiện tại và danh sách mã permission. Không có bảng riêng — dùng bảng `users` của module user.
+Module xác thực: đăng nhập bằng Google (admin thêm bước nhập mã 6 số gửi qua email), phát hành JWT access/refresh token, đăng xuất có thu hồi token phía máy chủ, cung cấp thông tin phiên hiện tại và danh sách mã permission. Không có bảng riêng — dùng bảng `users` của module user.
 
 | Mục | Giá trị |
 |---|---|
 | Thư mục | `src/modules/auth` |
 | Route prefix | `/api/auth` |
-| Bảng DB | `users` (qua `TypeOrmModule.forFeature([User])`) |
-| Module phụ thuộc | `user` (entity `User`, `UserService.revokeTokens`), `@nestjs/jwt`, `@nestjs/passport`, `google-auth-library` |
+| Bảng DB | `admin_login_challenges`; `users` (qua `TypeOrmModule.forFeature`) |
+| Module phụ thuộc | `user` (entity `User`, `UserService.revokeTokens`), `mail` (`MailService`), `audit` (`AuditService`), `@nestjs/jwt`, `@nestjs/passport`, `google-auth-library` |
 | Export | `AuthService` |
 
 ## 2. Mục đích & nghiệp vụ phục vụ
@@ -27,6 +27,8 @@ Module xác thực: đăng nhập bằng Google, phát hành JWT access/refresh 
 | Auth API | `auth.controller.ts` | Public / JWT | Đăng nhập Google, refresh, đăng xuất, `me`, liệt kê permission |
 | Auth service | `auth.service.ts` | — | Upsert user, ký token, thu hồi token (`logout`), chuẩn hoá dữ liệu user trả về |
 | Token util | `auth.util.ts` | — | `isTokenVersionCurrent`: luật so khớp thế hệ token dùng chung cho access và refresh |
+| Two-factor | `two-factor.service.ts`, `two-factor.util.ts`, `admin-login-challenge.entity.ts` | Public | Tạo, gửi, gửi lại, kiểm mã của admin |
+| Token | `token.service.ts` | — | Ký và đọc token; `openSession` là nơi duy nhất cấp cặp token và ghi `LOGIN_SUCCEEDED` |
 | Google verifier | `google-auth.service.ts` | — | Xác thực idToken / đổi auth code / gọi userinfo bằng access token |
 | JWT strategy | `jwt.strategy.ts` | — | Verify JWT, nạp user từ DB, chặn user không `active` |
 
@@ -38,6 +40,8 @@ Module xác thực: đăng nhập bằng Google, phát hành JWT access/refresh 
 |---|---|---|---|
 | POST | `/api/auth/google` | Public | Đăng nhập Google, body `{ idToken }` |
 | POST | `/api/auth/refresh` | Public | Làm mới access token, body `{ refreshToken }` |
+| POST | `/api/auth/2fa/verify` | Public | Admin nhập mã, body `{ challengeId, code }` → token |
+| POST | `/api/auth/2fa/resend` | Public | Gửi lại mã, body `{ challengeId }` |
 | POST | `/api/auth/logout` | JWT + `AUTH_ME` | Đăng xuất: thu hồi mọi access/refresh token của tài khoản (mọi thiết bị) |
 | GET | `/api/auth/me` | JWT + `AUTH_ME` | Thông tin user hiện tại |
 | GET | `/api/auth/permissions` | JWT + `USER_ADMIN_VIEW` | Danh sách mọi permission `{ data: [{ code, name }] }` (suy từ enum `Permission`) |
@@ -48,6 +52,12 @@ Module xác thực: đăng nhập bằng Google, phát hành JWT access/refresh 
 { "accessToken": "...", "refreshToken": "...", "user": { "id", "email", "name", "image", "role", "permissions", "status", "createdAt" } }
 ```
 
+Với user `role=admin`, response (201) không có token mà là `{ "mfaRequired": true, "challengeId", "email": "b***@domain", "expiresAt", "resendsLeft": 3 }`, và mã được gửi tới email của tài khoản.
+
+**POST `/api/auth/2fa/verify`** — `challengeId` (string ≤ 16), `code` (đúng 6 chữ số). Response `200` cùng dạng đăng nhập của khách (`accessToken`, `refreshToken`, `user`). Lỗi 401: 2220, 2221, 2222.
+
+**POST `/api/auth/2fa/resend`** — `challengeId`. Response `200 { "expiresAt", "resendsLeft" }`. Lỗi: 401 2221/2222, 429 2223/2224, 503 2301.
+
 **POST `/api/auth/refresh`** — body `RefreshTokenDto`: `refreshToken` (string, not empty). Response `{ accessToken, user }` (không phát hành refresh token mới). Mọi lỗi trong quá trình verify đều trả `401 Invalid refresh token`.
 
 **POST `/api/auth/logout`** — không body; header `Authorization: Bearer <access token>`. Response `200 { "success": true }` (không phải 201). Sau đó mọi access và refresh token đã phát hành cho tài khoản này (kể cả ở thiết bị khác) bị từ chối: gọi API bằng access token → `401 Invalid access token` (không `errorCode`), `POST /api/auth/refresh` → `401` / 2202. Gọi lại bằng chính access token vừa bị thu hồi → 401 (đăng nhập lại rồi gọi tiếp thì 200). Không có token → 401; thiếu quyền `AUTH_ME` → 403 / 9001. Không có ca lỗi nghiệp vụ riêng.
@@ -55,6 +65,8 @@ Module xác thực: đăng nhập bằng Google, phát hành JWT access/refresh 
 **GET `/api/auth/me`** — response `{ user }` (cùng dạng user đã chuẩn hoá). User không tồn tại → `401 User not found`.
 
 ### 4.2 Dữ liệu
+
+`admin_login_challenges` (migration `1798701630685`): `user_id` (FK users CASCADE), `code_hash`, `expires_at`, `failed_attempts` (CHECK 0–5), `resend_count` (CHECK 0–3), `last_sent_at`, `consumed_at`, `superseded_at`; index `(user_id, created_at)`. Dòng cũ không được xoá tự động.
 
 Dùng bảng `users` — xem [user](user.md). Module chỉ đọc/ghi các cột `email`, `name`, `image`, `provider`, `provider_id`, `role`, `permissions`, `status`, `token_version`.
 
@@ -84,6 +96,15 @@ Dùng bảng `users` — xem [user](user.md). Module chỉ đọc/ghi các cột
    - Chưa có → tạo với `provider='google'`, `providerId=sub`, `role='user'`, `permissions=DEFAULT_USER_PERMISSIONS`, `status='active'`.
    - Đã có → cập nhật `name`, `image` (giữ giá trị cũ nếu Google trả rỗng), `provider='google'`, `providerId`. Không đổi `role`, `permissions`, `status`.
 4. Ký `accessToken` và `refreshToken`.
+
+**2FA của admin (`TwoFactorService`, spec auth/0005)**
+
+1. Đăng nhập Google của admin: trong một transaction khoá dòng `users`, từ chối nếu đã có 5 challenge trong 1 giờ (2225), đánh `superseded_at` cho challenge còn mở, lưu challenge mới. Gửi mail sau commit; gửi lỗi thì huỷ challenge và trả 503 / 2301 (không cấp token).
+2. Mã: `crypto.randomInt` 6 chữ số, sống 5 phút, DB chỉ giữ `HMAC-SHA256(challengeId:code, JWT_SECRET)`, so bằng `timingSafeEqual`.
+3. Verify: khoá dòng challenge; user phải còn `active` và còn là admin; sai thì tăng `failed_attempts` (commit rồi mới ném lỗi), lần thứ 5 khoá; đúng thì đặt `consumed_at` (dùng một lần) và mở phiên.
+4. Gửi lại: mã mới và hạn mới, tối đa 3 lần, cách nhau ≥ 60 giây, trong 15 phút từ lúc đăng nhập; không đặt lại số lần sai.
+
+Token của admin mang claim `mfa: true`. `JwtStrategy` (401 không `errorCode`) và `refresh` (2202) từ chối token của admin thiếu claim này, kể cả token cấp trước khi có 2FA hoặc trước khi user được nâng lên admin.
 
 **Token**
 
@@ -117,6 +138,15 @@ Lỗi nghiệp vụ dùng `throwAppError` (HTTP 401, enum `EAuthErrorCode`, ti�
 | 2211 | `AUTH_GOOGLE_EXCHANGE_FAILED` | `Failed to exchange authorization code` · `No token received from Google` | Đổi auth code thất bại hoặc không trả token nào |
 | 2212 | `AUTH_GOOGLE_VERIFY_FAILED` | `Failed to fetch Google user info` · `Failed to verify Google access token` | Access token Google không hợp lệ (tokeninfo hoặc userinfo thất bại) |
 
+| Code | Tên | HTTP | Khi nào |
+|---|---|---|---|
+| 2220 | `AUTH_MFA_CODE_INVALID` | 401 | Sai mã |
+| 2221 | `AUTH_MFA_CHALLENGE_INVALID` | 401 | Challenge không tồn tại, hết hạn, đã dùng, bị thay, hoặc user không còn là admin hoạt động |
+| 2222 | `AUTH_MFA_LOCKED` | 401 | Đã sai 5 lần |
+| 2223 | `AUTH_MFA_RESEND_LIMIT` | 429 | Hết 3 lần gửi lại |
+| 2224 | `AUTH_MFA_RESEND_TOO_SOON` | 429 | Gửi lại trước 60 giây |
+| 2225 | `AUTH_MFA_TOO_MANY_REQUESTS` | 429 | Quá 5 lần đăng nhập admin trong 1 giờ |
+
 `JwtStrategy.validate` (xác thực mỗi request) cố ý vẫn ném `UnauthorizedException` thô (HTTP 401, **không có** `errorCode`): `Invalid access token` khi gọi API bằng refresh token, token không có `type: 'access'`, hoặc access token đã bị thu hồi bởi đăng xuất (`tv` lệch); `User not found or disabled` khi user không tồn tại/bị khoá. Nhờ đó 401 của guard phân biệt được với 401 nghiệp vụ (có `errorCode`).
 
 Lỗi permission (9001/9002) do `PermissionsGuard` phát sinh — xem [common](common.md).
@@ -129,6 +159,8 @@ Lỗi permission (9001/9002) do `PermissionsGuard` phát sinh — xem [common](c
 
 ### 4.7 Test
 
+`two-factor` được phủ bởi flow `test/flows/auth/two-factor.flow.ts` (một lần dùng, hết hạn, khoá sau 5 lần kể cả đồng thời, gửi lại, trần 5 lần/giờ, gửi mail lỗi, CHECK); `auth.service.spec.ts` phủ thêm nhánh admin và yêu cầu claim `mfa`.
+
 `auth.service.spec.ts`:
 - `AuthService tokens`: access/refresh có claim `type` khác nhau; refresh token đổi được access token mới; access token và token cũ không có `type` bị từ chối khi refresh; user bị `disabled` bị từ chối.
 - `JwtStrategy.validate`: nhận access token; từ chối refresh token và payload không có `type`.
@@ -140,6 +172,8 @@ Lỗi permission (9001/9002) do `PermissionsGuard` phát sinh — xem [common](c
 
 ### 4.8 Lưu ý hiện trạng
 
+- Route `/api/auth/permissions` yêu cầu `USER_ADMIN_VIEW`, không gắn `@AdminOnly` vì không thuộc `/api/admin`.
+- `JWT_SECRET` cũng là khoá HMAC của mã 2FA: đổi secret làm mọi mã đang chờ mất hiệu lực.
 - Access và refresh token dùng chung `JWT_SECRET`, phân biệt bằng claim `type`; refresh không xoay vòng (response chỉ có `accessToken` mới, không phát refresh token mới).
 - Token phát hành trước khi có claim `type` bị từ chối, người dùng phải đăng nhập lại.
 - Access token gửi từ client được kiểm audience (phải cấp cho `GOOGLE_CLIENT_ID` của BE); FE phải dùng cùng client ID. Auth code không cần kiểm vì token do BE tự đổi.

@@ -1,6 +1,6 @@
 # 0005 — Xác thực 2 bước qua email cho admin, nhật ký, route admin bắt buộc role admin
 
-> Module: `auth` (+ `audit`, `mail` mới) · Trạng thái: Approved · Ngày: 2026-12-31
+> Module: `auth` (+ `audit`, `mail` mới) · Trạng thái: Implemented · Ngày: 2026-12-31
 > Trạng thái: Draft → Approved → Implemented (hoặc Superseded bởi NNNN)
 
 ## 1. Bối cảnh & vấn đề
@@ -90,7 +90,7 @@ Mã sinh bằng `crypto.randomInt`, lưu `HMAC-SHA256(challengeId:code, JWT_SECR
 | `POST /api/auth/2fa/verify` (mới, public) | `{ challengeId, code }` | `{ accessToken, refreshToken, user }` |
 | `POST /api/auth/2fa/resend` (mới, public) | `{ challengeId }` | `{ expiresAt, resendsLeft }` |
 
-Cả ba chịu rate limit `auth`. Mã lỗi mới: 2220 mã sai · 2221 hết hạn hoặc không còn hiệu lực · 2222 đã khoá · 2223 hết lượt gửi lại · 2224 gửi lại quá sớm · 2225 quá nhiều lần yêu cầu mã · 2226 không gửi được email (503).
+Cả ba chịu rate limit `auth`. Mã lỗi mới: 2220 mã sai · 2221 hết hạn hoặc không còn hiệu lực · 2222 đã khoá · 2223 hết lượt gửi lại · 2224 gửi lại quá sớm · 2225 quá nhiều lần yêu cầu mã · 2301 không gửi được email (503, module mail).
 
 **Phá vỡ hợp đồng:** admin không đăng nhập được cho tới khi FE có bước nhập mã.
 
@@ -117,7 +117,7 @@ Không bao giờ ghi mã, token, secret.
 
 | Tình huống | Hành vi |
 |---|---|
-| Gửi mail lỗi | 503 / 2226, challenge bị huỷ; không cấp token (fail closed) |
+| Gửi mail lỗi | 503 / 2301, challenge bị huỷ; không cấp token (fail closed) |
 | Hai verify đúng đồng thời | Một thành công, một 2221 |
 | Nhiều verify sai đồng thời | Đếm đủ từng lần, không quá 5 |
 | Token admin không có `mfa` | 401 / refresh 2202 |
@@ -141,7 +141,7 @@ Env mới `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`, `GMAI
 | Tầng | Case | File |
 |---|---|---|
 | Unit | sinh/so mã, hạn, khoá, giới hạn gửi lại, che email | `src/modules/auth/two-factor/*.spec.ts` |
-| Unit | adapter mail (fetch giả): thành công, lỗi → 2226 | `src/modules/mail/*.spec.ts` |
+| Unit | adapter mail (fetch giả): thành công, lỗi → 2301 | `src/modules/mail/*.spec.ts` |
 | Flow | đăng nhập 2 bước, dùng một lần, hết hạn, sai 5 lần, gửi lại, 5 challenge/giờ, verify đồng thời, token cũ bị từ chối | `test/flows/auth/two-factor.flow.ts` |
 | Flow | từng hành động sinh đúng một dòng nhật ký; thao tác rollback thì không có dòng | `test/flows/audit/audit-log.flow.ts` |
 | Flow | user đủ mọi permission vẫn 403 ở mọi route admin | `test/flows/access/*` |
@@ -155,4 +155,7 @@ Env mới `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`, `GMAI
 
 ## 6. Kết quả triển khai
 
-Chưa triển khai.
+- **Code:** module mới `audit`, `mail`; `auth` thêm `TwoFactorService`, `TokenService`, entity challenge; `AdminOnly` + `requestContext` ở `common`; nhật ký ở `user`, `product`, `refund`, `site-config`; migration `1798701630685`.
+- **Khác thiết kế:** `pending-count` bỏ lọc theo permission (thành code chết khi chỉ admin vào được) và luôn trả đủ năm key. Gửi mail lỗi khi gửi lại không huỷ challenge. Không có decorator `ClientIp` (dùng `requestContext`).
+- **Docs:** `modules/{auth,audit,mail,common,user,product,refund,site-config,pending-count}.md`, dòng quyền của các module có route admin, `docs/README.md`, `test/README.md`.
+- **Test:** flow `auth/two-factor`, `audit/audit-log`, `access/*`; unit `two-factor.util`, `gmail-message.util`, `mail.service`, `user-audit.util`, `auth.service`.
