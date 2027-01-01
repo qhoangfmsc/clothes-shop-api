@@ -168,6 +168,7 @@ export enum EAuthErrorCode {
   AUTH_MFA_RESEND_LIMIT = 2223,
   AUTH_MFA_RESEND_TOO_SOON = 2224,
   AUTH_MFA_TOO_MANY_REQUESTS = 2225,
+  AUTH_APP_LOGIN_STATE_INVALID = 2230,
 }
 
 // ============================================
@@ -297,5 +298,6 @@ export const ErrorMessages: Record<number, string> = {
   [EAuthErrorCode.AUTH_MFA_RESEND_LIMIT]: 'No more codes can be sent for this login, please sign in again',
   [EAuthErrorCode.AUTH_MFA_RESEND_TOO_SOON]: 'Please wait a minute before asking for a new code',
   [EAuthErrorCode.AUTH_MFA_TOO_MANY_REQUESTS]: 'Too many verification codes requested, please try again later',
+  [EAuthErrorCode.AUTH_APP_LOGIN_STATE_INVALID]: 'This app login link is no longer valid, please start again from the app',
   [EMailErrorCode.MAIL_SEND_FAILED]: 'Could not send the email, please try again later',
 };

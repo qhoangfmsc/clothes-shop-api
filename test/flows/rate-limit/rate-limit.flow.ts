@@ -77,6 +77,14 @@ describe('Flow: rate limiting', () => {
       expect(signedIn).toEqual([400, 400, 400, 429]);
     });
 
+    it('limits how often an anonymous caller can mint app-login states', async () => {
+      const ip = nextIp();
+
+      const results = await statuses(4, () => t.api.post('/api/auth/app-login/state').set('X-Forwarded-For', ip));
+
+      expect(results).toEqual([200, 200, 200, 429]);
+    });
+
     it('is stricter on uploads (2 per minute): review photos and the admin library', async () => {
       const b = createBuilders(t.dataSource);
       const [user, admin] = [await b.user(), await b.admin()];

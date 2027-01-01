@@ -3,6 +3,9 @@ import { ConfigService } from '@nestjs/config';
 import { bearer, createBuilders, createTestApp, type TestApp, truncateAll } from '../../support';
 import { discoverRoutes, formatRouteTable, type RouteInfo, routeKey } from '../../support/routes';
 
+// Giao token quản trị cho app (spec auth/0008)
+const ADMIN_ONLY_OUTSIDE_ADMIN = ['POST /api/auth/app-login/claim'];
+
 /** Snapshot bảng route–quyền và các bất biến tĩnh. Cập nhật snapshot sau khi xem diff: thêm `-u` khi chạy riêng file này. */
 describe('Route table: discovery, snapshot and invariants', () => {
   let t: TestApp;
@@ -42,8 +45,9 @@ describe('Route table: discovery, snapshot and invariants', () => {
     expect(labels(admin.filter((route) => route.permissions.some((code) => DEFAULT_USER_PERMISSIONS.includes(code))))).toEqual([]);
   });
 
-  it('marks every /api/admin route @AdminOnly, and no other route', () => {
-    expect(labels(routes.filter((route) => route.path.startsWith('/api/admin') !== route.adminOnly))).toEqual([]);
+  it('marks every /api/admin route @AdminOnly, and no other route but the named exceptions', () => {
+    const adminOnly = (route: RouteInfo) => route.path.startsWith('/api/admin') || ADMIN_ONLY_OUTSIDE_ADMIN.includes(routeKey(route));
+    expect(labels(routes.filter((route) => adminOnly(route) !== route.adminOnly))).toEqual([]);
   });
 
   it('only uses permission codes that exist in the Permission enum', () => {
