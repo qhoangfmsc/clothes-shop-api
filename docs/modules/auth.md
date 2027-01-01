@@ -99,7 +99,7 @@ Dùng bảng `users` — xem [user](user.md). Module chỉ đọc/ghi các cột
 
 **2FA của admin (`TwoFactorService`, spec auth/0005)**
 
-Thư gửi mã do `loginCodeMail` (`two-factor-mail.util.ts`, spec auth/0006) dựng: HTML theo nhận diện DOOVAN kèm bản chữ, tiêu đề không chứa mã.
+Thư gửi mã do `loginCodeMail` (`two-factor-mail.util.ts`, spec auth/0006, 0007) dựng: HTML theo nhận diện DOOVAN kèm bản chữ, tiêu đề không chứa mã.
 
 1. Đăng nhập Google của admin: trong một transaction khoá dòng `users`, từ chối nếu đã có 5 challenge trong 1 giờ (2225), đánh `superseded_at` cho challenge còn mở, lưu challenge mới. Gửi mail sau commit; gửi lỗi thì huỷ challenge và trả 503 / 2301 (không cấp token).
 2. Mã: `crypto.randomInt` 6 chữ số, sống 5 phút, DB chỉ giữ `HMAC-SHA256(challengeId:code, JWT_SECRET)`, so bằng `timingSafeEqual`.
