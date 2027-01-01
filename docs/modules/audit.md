@@ -1,34 +1,41 @@
 # audit (`src/modules/audit`)
 
-> Cập nhật lần cuối: 2026-12-31
+> Cập nhật lần cuối: 2027-01-01
 
 ## 1. Tổng quan
 
-Nhật ký append-only cho thao tác nhạy cảm: ai, làm gì, lúc nào, IP nào. Không có API.
+Nhật ký append-only cho thao tác nhạy cảm: ai, làm gì, lúc nào, IP nào. Admin đọc qua một API list.
 
 | Mục | Giá trị |
 |---|---|
 | Thư mục | `src/modules/audit` |
-| Route prefix | không có |
+| Route prefix | `/api/admin/audit-logs` |
 | Bảng DB | `audit_logs` |
 | Module phụ thuộc | không |
 | Export | `AuditService` |
 
 ## 2. Mục đích & nghiệp vụ phục vụ
 
-- Truy lại ai đăng nhập, nhập sai mã, đổi giá, hoàn tiền, khoá user hoặc đổi quyền. Đọc bằng truy vấn trực tiếp DB.
+- Truy lại ai đăng nhập, nhập sai mã, đổi giá, hoàn tiền, khoá user hoặc đổi quyền. Admin xem, tìm và lọc qua API.
 
 ## 3. Submodule & chức năng
 
 | Submodule | Controller | Route prefix | Truy cập | Chức năng |
 |---|---|---|---|---|
 | Ghi nhật ký | không có | — | — | `AuditService.record(entry, manager?)` |
+| Xem nhật ký | `admin-audit-log.controller.ts` | `/api/admin/audit-logs` | Admin | `AuditQueryService.findAllAdmin` |
 
 ## 4. Chi tiết
 
 ### 4.1 API
 
-Không có route.
+| Method | Path | Auth | Mô tả |
+|---|---|---|---|
+| GET | `/api/admin/audit-logs` | `@AdminOnly` + `AUDIT_ADMIN_VIEW` | Danh sách nhật ký |
+
+Query: `page` (1), `limit` (25, tối đa 200), `sort` (`createdAt` / `-createdAt`, mặc định `-createdAt`), `search` (`actorEmail`, `targetId`, `ip`), `action`, `userId` (người thực hiện), `minCreatedAt`, `maxCreatedAt` (ISO-8601, tính cả mốc; chỉ ghi ngày nghĩa là 00:00).
+
+Response `{ data, total, page, limit, totalPages }`; mỗi dòng: `id`, `actorId`, `actorEmail`, `action`, `targetType`, `targetId`, `metadata`, `ip`, `createdAt`, `updatedAt`. Tiền trong `metadata` là VND nguyên như lúc ghi.
 
 ### 4.2 Dữ liệu
 
@@ -36,7 +43,7 @@ Không có route.
 
 ### 4.3 Validation (3 tầng)
 
-- **DTO**: không có input từ client.
+- **DTO**: `AdminAuditLogQueryDto` (`action` theo `AUDIT_ACTIONS`, ngày ISO-8601).
 - **Service**: kiểu `AuditAction`.
 - **DB**: `CK_audit_logs_action`.
 
@@ -55,7 +62,7 @@ Không có route.
 
 ### 4.5 Error code
 
-Không có.
+Không có mã riêng: query sai 400, không đăng nhập 401, không phải admin 403 / 9001.
 
 ### 4.6 Phụ thuộc & cấu hình
 
@@ -63,7 +70,7 @@ Không có biến môi trường.
 
 ### 4.7 Test
 
-Flow `test/flows/audit/audit-log.flow.ts` (giá, tỷ giá, user, hoàn tiền); đăng nhập và mã sai ở `test/flows/auth/two-factor.flow.ts`.
+Flow `test/flows/audit/audit-log.flow.ts` (giá, tỷ giá, user, hoàn tiền, API xem); đăng nhập và mã sai ở `test/flows/auth/two-factor.flow.ts`.
 
 ### 4.8 Lưu ý hiện trạng
 
@@ -77,4 +84,5 @@ Flow `test/flows/audit/audit-log.flow.ts` (giá, tỷ giá, user, hoàn tiền);
 | Pattern / nguyên lý | Chỗ dùng | Vì sao |
 |---|---|---|
 | Hàm một điểm đổi | `AuditService.record` | Mọi luồng ghi cùng một dạng. Spec `docs/specs/auth/0005-admin-2fa-and-audit-log.md` |
+| CQS | `AuditQueryService` / `AuditService` | Đọc tách khỏi ghi. Spec `docs/specs/audit/0001-list-audit-logs.md` |
 | Ambient context | `requestContext` | Hoàn tiền tự sinh nằm sâu, không có IP trong chữ ký hàm |

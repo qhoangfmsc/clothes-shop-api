@@ -28,7 +28,7 @@ Toàn bộ module được khai báo trong `src/main.module.ts`. Hai guard toàn
 |---|---|---|---|---|
 | [common & core](modules/common.md) | `src/common`, `src/core`, `src/migrations`, `test/` | `/`, `/health`, `/api-docs` | Hạ tầng | Guard, phân trang/sort/search, error code, permission, bootstrap, migration, hạ tầng flow test |
 | [auth](modules/auth.md) | `src/modules/auth` | `/api/auth` | DB (qua `users`) | Đăng nhập Google, JWT access/refresh, 2FA email cho admin, thông tin phiên |
-| [audit](modules/audit.md) | `src/modules/audit` | — | DB | Nhật ký thao tác nhạy cảm (ai, gì, lúc nào, IP) |
+| [audit](modules/audit.md) | `src/modules/audit` | `/api/admin/audit-logs` | DB | Nhật ký thao tác nhạy cảm (ai, gì, lúc nào, IP) |
 | [mail](modules/mail.md) | `src/modules/mail` | — | Resend API | Gửi email (mã 2FA admin) |
 | [user](modules/user.md) | `src/modules/user` | `/api/admin/users` | DB | Entity người dùng, quản trị role/status/permissions |
 | [product](modules/product.md) | `src/modules/product` | `/api/products`, `/api/admin/products` | DB | Sản phẩm: list/detail/autocomplete, CRUD admin |

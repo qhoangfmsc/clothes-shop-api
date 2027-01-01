@@ -1,6 +1,6 @@
 # 0001 — API xem nhật ký cho admin
 
-> Module: `audit` · Trạng thái: Draft · Ngày: 2027-01-01
+> Module: `audit` · Trạng thái: Implemented · Ngày: 2027-01-01
 
 ## 1. Bối cảnh
 
@@ -70,4 +70,4 @@ Nhật ký chứa email và IP: chỉ admin xem. Rollback: bỏ route, dữ li�
 
 ## 6. Kết quả
 
-(điền sau khi code)
+Đúng thiết kế; thêm sắp phụ theo `id` để phân trang ổn định. Thêm `admin-audit-log.controller.ts`, `audit-query.service.ts`, `dtos/admin-audit-log-query.dto.ts`, quyền 19000; flow `audit/audit-log`, snapshot route–quyền; docs `audit.md`, `common.md`, `README.md`.
