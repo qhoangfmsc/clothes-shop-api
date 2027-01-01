@@ -16,7 +16,7 @@ describe('MailService', () => {
     const [url, init] = fetch.mock.calls[0];
     expect(String(url)).toBe('https://api.resend.com/emails');
     expect(init?.headers).toMatchObject({ Authorization: 'Bearer x' });
-    expect(JSON.parse(String(init?.body))).toEqual({ from: 'x', to: ['a@b.com'], subject: 's', text: 't' });
+    expect(JSON.parse(String(init?.body))).toEqual({ from: 'DOOVAN <x>', to: ['a@b.com'], subject: 's', text: 't' });
   });
 
   it('answers 503 / 2301 when not configured, without calling out', async () => {

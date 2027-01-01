@@ -13,6 +13,7 @@ import { AdminLoginChallenge } from './admin-login-challenge.entity';
 import { TokenService } from './token.service';
 import { CODE_TTL_MS, MAX_CHALLENGES_PER_HOUR, MAX_FAILED_ATTEMPTS, MAX_RESENDS } from './two-factor.constant';
 import { codeMatches, generateCode, hashCode, maskEmail, type ResendProblem, resendProblem, verifyProblem } from './two-factor.util';
+import { loginCodeMail } from './two-factor-mail.util';
 
 const PROBLEMS: Record<Exclude<ResendProblem, null>, [EAuthErrorCode, HttpStatus]> = {
   dead: [EAuthErrorCode.AUTH_MFA_CHALLENGE_INVALID, HttpStatus.UNAUTHORIZED],
@@ -39,7 +40,7 @@ export class TwoFactorService {
     const code = generateCode();
     const challenge = await this.dataSource.transaction((manager) => this.createChallenge(manager, user.id, code));
     try {
-      await this.sendCode(user, challenge.id, code);
+      await this.sendCode(user, challenge, code);
     } catch (error) {
       await this.dataSource.getRepository(AdminLoginChallenge).update(challenge.id, { supersededAt: new Date() });
       throw error;
@@ -69,7 +70,7 @@ export class TwoFactorService {
       });
       return { challenge: await manager.save(found), user: await this.requireActiveAdmin(manager, found.userId) };
     });
-    await this.sendCode(user, challenge.id, code);
+    await this.sendCode(user, challenge, code);
     return { expiresAt: challenge.expiresAt, resendsLeft: MAX_RESENDS - challenge.resendCount };
   }
 
@@ -135,13 +136,9 @@ export class TwoFactorService {
     return user;
   }
 
-  private async sendCode(user: User, challengeId: string, code: string) {
-    await this.mailService.send({
-      to: user.email,
-      subject: 'Mã đăng nhập quản trị',
-      text: `Mã đăng nhập của bạn: ${code}\nMã hết hạn sau ${CODE_TTL_MS / 60_000} phút và chỉ dùng một lần.\nNếu bạn không vừa đăng nhập, hãy đổi mật khẩu tài khoản Google ngay.`,
-    });
-    await this.auditService.record({ action: 'MFA_CODE_SENT', actor: user, targetType: 'login_challenge', targetId: challengeId });
+  private async sendCode(user: User, { id, expiresAt }: AdminLoginChallenge, code: string) {
+    await this.mailService.send({ to: user.email, ...loginCodeMail({ name: user.name, code, expiresAt }) });
+    await this.auditService.record({ action: 'MFA_CODE_SENT', actor: user, targetType: 'login_challenge', targetId: id });
   }
 
   private get secret(): string {

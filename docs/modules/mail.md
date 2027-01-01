@@ -22,7 +22,7 @@ Gửi email thuần văn bản qua Resend API (HTTPS). Không có API và không
 
 | Submodule | Controller | Route prefix | Truy cập | Chức năng |
 |---|---|---|---|---|
-| Gửi thư | không có | — | — | `MailService.send({ to, subject, text })` |
+| Gửi thư | không có | — | — | `MailService.send({ to, subject, text, html? })` |
 
 ## 4. Chi tiết
 
@@ -40,7 +40,7 @@ Không có bảng.
 
 ### 4.4 Luồng xử lý & quy tắc nghiệp vụ
 
-1. `POST api.resend.com/emails` với `{ from: SYSTEM_MAIL, to, subject, text }`, Bearer `RESEND_API_KEY`. Timeout 10 giây, không retry.
+1. `POST api.resend.com/emails` với `{ from: "DOOVAN <SYSTEM_MAIL>", to, subject, text, html }`, Bearer `RESEND_API_KEY`. Timeout 10 giây, không retry.
 2. Mọi mail hệ thống gửi từ `SYSTEM_MAIL`; hộp thư nhận trả lời nằm ở Zoho Mail.
 
 ### 4.5 Error code

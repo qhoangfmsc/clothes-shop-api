@@ -5,11 +5,13 @@ import { ConfigService } from '@nestjs/config';
 
 const SEND_URL = 'https://api.resend.com/emails';
 const TIMEOUT_MS = 10_000;
+const SENDER_NAME = 'DOOVAN';
 
 export interface MailMessage {
   to: string;
   subject: string;
   text: string;
+  html?: string;
 }
 
 /** Adapter: phần còn lại của app chỉ biết `send`; Resend (HTTPS, vì Render free chặn SMTP) nằm trong file này */
@@ -19,7 +21,7 @@ export class MailService {
 
   constructor(private readonly configService: ConfigService) {}
 
-  async send({ to, subject, text }: MailMessage): Promise<void> {
+  async send({ to, subject, text, html }: MailMessage): Promise<void> {
     const apiKey = this.configService.get<string>('RESEND_API_KEY', '');
     const from = this.configService.get<string>('SYSTEM_MAIL', '');
     if (!apiKey || !from) this.fail('Mail is not configured');
@@ -28,7 +30,7 @@ export class MailService {
       const res = await fetch(SEND_URL, {
         method: 'POST',
         headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ from, to: [to], subject, text }),
+        body: JSON.stringify({ from: `${SENDER_NAME} <${from}>`, to: [to], subject, text, html }),
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
       if (!res.ok) throw new Error(`Resend answered ${res.status}`);
