@@ -59,6 +59,7 @@ Không có bảng.
 
 ### 4.8 Lưu ý hiện trạng
 
+- Domain `doovan.vn` đã xác minh trên Resend (2027-01-01, vùng Tokyo).
 - Dev chưa cấu hình mail thì đăng nhập admin trả 503 / 2301.
 - Render free chặn cổng SMTP nên không dùng SMTP.
 

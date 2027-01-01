@@ -44,4 +44,4 @@ Domain chưa xác minh trên Resend thì admin không đăng nhập được: x�
 
 ## 6. Kết quả
 
-Đúng thiết kế. Sửa `mail.service.ts` (bỏ `gmail-message.util.ts`), `env.validation.ts`, `test-env.ts`, `test/support/mail.ts`, `smoke-prod.sh`; docs `mail.md`, `common.md`, `README.md`. Chưa gửi thử thật qua Resend.
+Đúng thiết kế. Sửa `mail.service.ts` (bỏ `gmail-message.util.ts`), `env.validation.ts`, `test-env.ts`, `test/support/mail.ts`, `smoke-prod.sh`; docs `mail.md`, `common.md`, `README.md`. Ngày 2027-01-01: domain `doovan.vn` đã xác minh trên Resend; gửi thử một mã đăng nhập thật từ máy dev, Resend nhận thư.
