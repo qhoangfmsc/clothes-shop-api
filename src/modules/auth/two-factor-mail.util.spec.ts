@@ -23,4 +23,13 @@ describe('loginCodeMail', () => {
   it('greets without a name when the account has none', () => {
     expect(loginCodeMail({ name: null, code: '1', expiresAt }).text).toMatch(/^Xin chào,/);
   });
+
+  it('is titled "Xác thực OTP", never mentions the admin area, and uses the transparent logo files', () => {
+    const mail = loginCodeMail({ name: 'An', code: '012345', expiresAt });
+
+    expect(mail.subject).toBe('Xác thực OTP');
+    expect(`${mail.text}${mail.html}`).not.toMatch(/quản trị/i);
+    expect(mail.html).toContain('logo_fit.png');
+    expect(mail.html).toContain('brand_fit.png');
+  });
 });
