@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { bearer, createBuilders, createTestApp, type TestApp, truncateAll } from '../../support';
 import { discoverRoutes, formatRouteTable, type RouteInfo, routeKey } from '../../support/routes';
 
-// Giao token quản trị cho app (spec auth/0007)
+// Giao token quản trị cho app (spec auth/0008)
 const ADMIN_ONLY_OUTSIDE_ADMIN = ['POST /api/auth/app-login/claim'];
 
 /** Snapshot bảng route–quyền và các bất biến tĩnh. Cập nhật snapshot sau khi xem diff: thêm `-u` khi chạy riêng file này. */

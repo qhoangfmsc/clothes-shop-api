@@ -18,7 +18,7 @@ Module xác thực: đăng nhập bằng Google (admin thêm bước nhập mã 
 
 - Khách đăng nhập bằng tài khoản Google; lần đầu tự tạo user (role `user`, permission mặc định).
 - Cấp token để gọi các API cần JWT; làm mới access token bằng refresh token; đăng xuất thu hồi mọi token đã phát hành cho tài khoản (spec auth/0004).
-- App cài trên máy xin `state` trước khi mở `/app-login`; web chỉ giao token cho `127.0.0.1` sau khi admin claim được `state` đó (spec auth/0007).
+- App cài trên máy xin `state` trước khi mở `/app-login`; web chỉ giao token cho `127.0.0.1` sau khi admin claim được `state` đó (spec auth/0008).
 - `JwtStrategy` là nơi xác thực mọi request có JWT (do `JwtAuthGuard` toàn cục gọi) và gắn entity `User` vào `request.user`.
 
 ## 3. Submodule & chức năng
@@ -118,7 +118,7 @@ Thư gửi mã do `loginCodeMail` (`two-factor-mail.util.ts`, spec auth/0006, 00
 
 Token của admin mang claim `mfa: true`. `JwtStrategy` (401 không `errorCode`) và `refresh` (2202) từ chối token của admin thiếu claim này, kể cả token cấp trước khi có 2FA hoặc trước khi user được nâng lên admin.
 
-**State cho `/app-login` (`AppLoginService`, spec auth/0007)**: phát thì xoá dòng đã hết hạn, sinh 32 byte ngẫu nhiên, lưu hash với hạn 300 giây. Claim là một câu `UPDATE … SET used_at, user_id WHERE state_hash = ? AND used_at IS NULL AND expires_at > now()`; 0 dòng → 2230. Hai claim đồng thời chỉ một bên thắng. Guard chặn non-admin trước khi chạm DB.
+**State cho `/app-login` (`AppLoginService`, spec auth/0008)**: phát thì xoá dòng đã hết hạn, sinh 32 byte ngẫu nhiên, lưu hash với hạn 300 giây. Claim là một câu `UPDATE … SET used_at, user_id WHERE state_hash = ? AND used_at IS NULL AND expires_at > now()`; 0 dòng → 2230. Hai claim đồng thời chỉ một bên thắng. Guard chặn non-admin trước khi chạm DB.
 
 **Token**
 
@@ -206,4 +206,4 @@ Lỗi permission (9001/9002) do `PermissionsGuard` phát sinh — xem [common](c
 
 ### 4.9 Thiết kế & pattern
 
-- State `/app-login`: compare-and-set bằng một câu `UPDATE` có điều kiện, không khoá dòng (spec auth/0007).
+- State `/app-login`: compare-and-set bằng một câu `UPDATE` có điều kiện, không khoá dòng (spec auth/0008).

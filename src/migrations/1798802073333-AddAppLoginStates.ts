@@ -1,6 +1,6 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-/** State một lần cho `/app-login` (spec auth/0007): chỉ thêm bảng nên bản chạy cũ không bị ảnh hưởng. Idempotent. */
+/** State một lần cho `/app-login` (spec auth/0008): chỉ thêm bảng nên bản chạy cũ không bị ảnh hưởng. Idempotent. */
 export class AddAppLoginStates1798802073333 implements MigrationInterface {
   name = 'AddAppLoginStates1798802073333';
 

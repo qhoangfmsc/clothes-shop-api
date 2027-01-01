@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { type Builders, bearer, createBuilders, createTestApp, type TestApp, truncateAll } from '../../support';
 
-/** State một lần cho `/app-login` của app máy tính (spec auth/0007). */
+/** State một lần cho `/app-login` của app máy tính (spec auth/0008). */
 describe('Flow: app login state', () => {
   let t: TestApp;
   let b: Builders;

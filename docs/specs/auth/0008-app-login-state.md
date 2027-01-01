@@ -1,4 +1,4 @@
-# 0007 — State đăng ký và dùng một lần cho `/app-login`
+# 0008 — State đăng ký và dùng một lần cho `/app-login`
 
 > Module: `auth` · Trạng thái: Implemented · Ngày: 2027-01-01
 > Trạng thái: Draft → Approved → Implemented (hoặc Superseded bởi NNNN)
