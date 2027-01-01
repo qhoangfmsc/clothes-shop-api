@@ -2,6 +2,8 @@
 
 > Module: `auth` (+ `mail`) · Trạng thái: Implemented · Ngày: 2027-01-01
 
+> Nội dung thư đã sửa ở [auth/0007](0007-simpler-otp-mail.md).
+
 ## 1. Bối cảnh
 
 Thư 2FA là chữ thuần, người gửi chỉ hiện địa chỉ: khó nhận ra là của shop.
