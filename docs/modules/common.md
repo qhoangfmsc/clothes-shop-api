@@ -1,6 +1,6 @@
 # common & core (`src/common`, `src/core`, `src/main*.ts`, `src/migrations`)
 
-> Cập nhật lần cuối: 2026-12-31
+> Cập nhật lần cuối: 2027-01-01
 
 ## 1. Tổng quan
 
@@ -87,7 +87,7 @@ Phần hạ tầng dùng chung cho mọi module: bootstrap ứng dụng, guard x
 
 1. Route `@Public()` → cho qua.
 2. `request.user.role === 'admin'` → cho qua mọi permission.
-3. Route `@AdminOnly()` (mọi controller `/api/admin/*`) → user khác bị 403 / 9001 dù có permission.
+3. Route `@AdminOnly()` (mọi controller `/api/admin/*`, và `POST /api/auth/app-login/claim`) → user khác bị 403 / 9001 dù có permission.
 4. Lấy `@Permissions(...)` (method hoặc class). Không khai báo → ném `NO_PERMISSION_DEFINED (9002)`, HTTP 500, message yêu cầu thêm decorator.
 5. User cần có **ít nhất một** permission trong danh sách (`user.permissions` là mảng số). Thiếu → `PERMISSION_DENIED (9001)`, HTTP 403.
 
@@ -181,7 +181,7 @@ Format `[MM][EE]` (4 chữ số). `throwAppError(errorCode, message?, statusCode
 | 19xx | Review | `EReviewErrorCode` | 1901–1909 |
 | 20xx | Cart | `ECartErrorCode` | 2001–2004 |
 | 21xx | Address | `EAddressErrorCode` | 2101 |
-| 22xx | Auth | `EAuthErrorCode` | 2201–2203, 2210–2212, 2220–2225 |
+| 22xx | Auth | `EAuthErrorCode` | 2201–2203, 2210–2212, 2220–2225, 2230 |
 | 23xx | Mail | `EMailErrorCode` | 2301 |
 | 90xx | Permission | `EPermissionErrorCode` | 9001 `PERMISSION_DENIED`, 9002 `NO_PERMISSION_DEFINED` |
 | 92xx | Rate limit | `ERateLimitErrorCode` | 9201 `RATE_LIMITED` (HTTP 429) |
@@ -249,6 +249,7 @@ Entity **không** extends `BaseEntity` (tự khai báo id nanoid16): `Wishlist` 
 | `1792169276231-VndBaseCurrency` | Tiền gốc sang VND: `products.price/original_price`, `order_items.price`, `orders.subtotal/shipping_fee/total` từ decimal(10,2) sang bigint (làm tròn, giá tối thiểu 1, **không nhân tỷ giá**); `orders.exchange_rate` numeric(12,2) NOT NULL (`CK_orders_exchange_rate > 0`, điền tỷ giá seed cho đơn cũ); mở rộng `CK_site_configs_type` thêm `CURRENCY`, seed dòng `EXCHANGE_RATE` (tỷ giá cố định 25000, không đọc biến môi trường); đổi khoá `SHIPPING_CONFIG` thành `priceVnd`/`freeShippingThresholdVnd`; idempotent, `down` trả kiểu về decimal(10,2) (lỗi nếu giá trị VND quá 99.999.999) |
 | `1792233304878-SetAllProductPricesTo2000Vnd` | Migration dữ liệu: đặt `products.price` = 2000 (VND) cho mọi sản phẩm, `products.original_price` = 2000 cho dòng đang có giá gốc (giữ `NULL` nếu không có); không đụng đơn, giỏ, `order_items`; idempotent; **không hoàn tác được** (giá cũ không được lưu, `down` không làm gì) |
 | `1797590813905-AddUserTokenVersion` | `users.token_version` integer NOT NULL default 0 + `CK_users_token_version` (>= 0) cho đăng xuất thu hồi token (spec auth/0004); chỉ thêm cột (DEFAULT hằng số, bản cũ bỏ qua cột nên deploy cuốn chiếu an toàn); idempotent, `down` bỏ constraint rồi bỏ cột |
+| `1798802073333-AddAppLoginStates` | Bảng `app_login_states` (hash UNIQUE, FK users SET NULL) cho state một lần của `/app-login` (spec auth/0007); chỉ thêm bảng, idempotent |
 | `1798701630685-AddAdminTwoFactorAndAuditLogs` | Bảng `admin_login_challenges` (FK users CASCADE, CHECK số lần sai/gửi lại) và `audit_logs` (CHECK `action`, không FK) cho 2FA admin và nhật ký (spec auth/0005); chỉ thêm bảng, idempotent |
 | `1791968077807-AddReviewImagesAndProductRating` | `media_files.purpose` (`LIBRARY`/`REVIEW`, CHECK) + `uploaded_by` (FK users SET NULL, index); `reviews.images` (jsonb, CHECK mảng ≤ 5 phần tử); `products.rating_average`/`rating_count` (CHECK, index) điền lại từ đánh giá `PUBLISHED`; idempotent, `down` từ chối nếu đã có ảnh đánh giá |
 
@@ -332,7 +333,7 @@ Hook cục bộ (husky, cài bởi `prepare`): `pre-commit` chạy `lint-staged`
   - Chốt chặn: `POSTGRES_DATABASE` phải kết thúc `_test` (`assertTestDatabase`), nếu không dừng ngay.
   - Công cụ dùng chung ở `test/support/`: `createTestApp`, `createBuilders` (user, admin, product, cart, address), `bearer`, `sepayWebhook`, `truncateAll`.
   - Hermetic: `test-env.ts` đặt rỗng `SUPABASE_*`, `GOOGLE_CLIENT_SECRET`, `RESEND_API_KEY`, `SYSTEM_MAIL` (kể cả khi `.env` có khoá thật) và `test/support/env.ts` thay `fetch` toàn cục bằng hàm ném lỗi; test cần giả dịch vụ ngoài dùng `jest.spyOn(globalThis, 'fetch')`.
-  - `test/support/routes.ts` (`discoverRoutes`) tự phát hiện route, `@Public()` và `@Permissions` từ metadata của Nest; `test/flows/access/route-table.flow.ts` giữ snapshot bảng route–quyền và các bất biến (route cần đăng nhập có quyền, route `/api/admin` không public và không dùng quyền mặc định, đều `@AdminOnly`, mã quyền hợp lệ).
+  - `test/support/routes.ts` (`discoverRoutes`) tự phát hiện route, `@Public()` và `@Permissions` từ metadata của Nest; `test/flows/access/route-table.flow.ts` giữ snapshot bảng route–quyền và các bất biến (route cần đăng nhập có quyền, route `/api/admin` không public và không dùng quyền mặc định, đều `@AdminOnly`; ngoài `/api/admin` chỉ `POST /api/auth/app-login/claim` được `@AdminOnly`, mã quyền hợp lệ).
   - `test/flows/access/access-matrix.flow.ts`: ma trận xác thực và phân quyền cho mọi route đã phát hiện (token thiếu/hỏng/hết hạn/refresh/user không tồn tại/disabled → 401; thiếu quyền → 403 mã 9001; đúng một quyền (route không `@AdminOnly`), admin → qua guard; trên `/api/admin/**` user mặc định và user đủ mọi quyền → 403, token admin không có `mfa` → 401). Chỉ kiểm guard nên chấp nhận mọi status khác của route được vào (input rỗng); sau mỗi lần thăm dò `POST /api/auth/logout` ma trận đặt lại `users.token_version = 0` vì logout thật sự thu hồi token dùng chung giữa các ca. `bearer()` có tuỳ chọn `tv` để dựng token theo thế hệ.
   - `createTestApp` dọn DB đầu mỗi file flow và `app.listen(0, '127.0.0.1')` một lần; mỗi request có timeout 10s trong ma trận.
   - Độ phủ endpoint: `createTestApp` gắn middleware ghi `{route, status}` của request thật (bỏ qua header `x-test-probe` của ma trận) vào `test/.coverage/` (gitignore); `test/support/coverage-report.ts` chạy sau jest trong `yarn test:flows`, in số route có ca thành công / ca lỗi và áp ratchet với `test/coverage-baseline.json` (route mới thiếu ca → lỗi; mục đã đủ ca còn trong baseline → lỗi; baseline chỉ co lại).

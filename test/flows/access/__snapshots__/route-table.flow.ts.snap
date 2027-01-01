@@ -57,6 +57,8 @@ GET    /api/admin/users/:id                             ADMIN  USER_ADMIN_VIEW(1
 PATCH  /api/admin/users/:id                             ADMIN  USER_ADMIN_UPDATE(10001)
 POST   /api/auth/2fa/resend                             PUBLIC
 POST   /api/auth/2fa/verify                             PUBLIC
+POST   /api/auth/app-login/claim                        ADMIN  AUTH_ME(1000)
+POST   /api/auth/app-login/state                        PUBLIC
 POST   /api/auth/google                                 PUBLIC
 POST   /api/auth/logout                                 AUTH   AUTH_ME(1000)
 GET    /api/auth/me                                     AUTH   AUTH_ME(1000)

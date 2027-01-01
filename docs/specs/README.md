@@ -10,6 +10,7 @@ Cấu trúc: `docs/specs/<module>/NNNN-slug.md` (số tăng dần theo từng mo
 
 | Module | Spec | Trạng thái | Nội dung |
 |---|---|---|---|
+| auth | [0007 — State dùng một lần cho `/app-login`](auth/0007-app-login-state.md) | Implemented | Bảng `app_login_states`, `POST /api/auth/app-login/state` và `claim` |
 | mail | [0001 — Gửi mail qua Resend](mail/0001-resend-provider.md) | Implemented | Thay Gmail API; `RESEND_API_KEY`, `SYSTEM_MAIL` |
 | audit | [0001 — API xem nhật ký cho admin](audit/0001-list-audit-logs.md) | Implemented | `GET /api/admin/audit-logs` |
 | auth | [0007 — Thư OTP gọn chữ](auth/0007-simpler-otp-mail.md) | Implemented | "Xác thực OTP", logo nền trong suốt |

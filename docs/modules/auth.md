@@ -1,16 +1,16 @@
 # auth (`src/modules/auth`)
 
-> Cập nhật lần cuối: 2026-12-31
+> Cập nhật lần cuối: 2027-01-01
 
 ## 1. Tổng quan
 
-Module xác thực: đăng nhập bằng Google (admin thêm bước nhập mã 6 số gửi qua email), phát hành JWT access/refresh token, đăng xuất có thu hồi token phía máy chủ, cung cấp thông tin phiên hiện tại và danh sách mã permission. Không có bảng riêng — dùng bảng `users` của module user.
+Module xác thực: đăng nhập bằng Google (admin thêm bước nhập mã 6 số gửi qua email), phát hành JWT access/refresh token, đăng xuất có thu hồi token phía máy chủ, phát `state` dùng một lần cho luồng đăng nhập của app (`/app-login`), cung cấp thông tin phiên hiện tại và danh sách mã permission. Không có bảng riêng — dùng bảng `users` của module user.
 
 | Mục | Giá trị |
 |---|---|
 | Thư mục | `src/modules/auth` |
 | Route prefix | `/api/auth` |
-| Bảng DB | `admin_login_challenges`; `users` (qua `TypeOrmModule.forFeature`) |
+| Bảng DB | `admin_login_challenges`, `app_login_states`; `users` (qua `TypeOrmModule.forFeature`) |
 | Module phụ thuộc | `user` (entity `User`, `UserService.revokeTokens`), `mail` (`MailService`), `audit` (`AuditService`), `@nestjs/jwt`, `@nestjs/passport`, `google-auth-library` |
 | Export | `AuthService` |
 
@@ -18,6 +18,7 @@ Module xác thực: đăng nhập bằng Google (admin thêm bước nhập mã 
 
 - Khách đăng nhập bằng tài khoản Google; lần đầu tự tạo user (role `user`, permission mặc định).
 - Cấp token để gọi các API cần JWT; làm mới access token bằng refresh token; đăng xuất thu hồi mọi token đã phát hành cho tài khoản (spec auth/0004).
+- App cài trên máy xin `state` trước khi mở `/app-login`; web chỉ giao token cho `127.0.0.1` sau khi admin claim được `state` đó (spec auth/0007).
 - `JwtStrategy` là nơi xác thực mọi request có JWT (do `JwtAuthGuard` toàn cục gọi) và gắn entity `User` vào `request.user`.
 
 ## 3. Submodule & chức năng
@@ -28,6 +29,7 @@ Module xác thực: đăng nhập bằng Google (admin thêm bước nhập mã 
 | Auth service | `auth.service.ts` | — | Upsert user, ký token, thu hồi token (`logout`), chuẩn hoá dữ liệu user trả về |
 | Token util | `auth.util.ts` | — | `isTokenVersionCurrent`: luật so khớp thế hệ token dùng chung cho access và refresh |
 | Two-factor | `two-factor.service.ts`, `two-factor.util.ts`, `admin-login-challenge.entity.ts` | Public | Tạo, gửi, gửi lại, kiểm mã của admin |
+| App login | `app-login.controller.ts`, `app-login.service.ts`, `app-login.util.ts`, `app-login-state.entity.ts` | Public / Admin | Phát và claim `state` dùng một lần |
 | Token | `token.service.ts` | — | Ký và đọc token; `openSession` là nơi duy nhất cấp cặp token và ghi `LOGIN_SUCCEEDED` |
 | Google verifier | `google-auth.service.ts` | — | Xác thực idToken / đổi auth code / gọi userinfo bằng access token |
 | JWT strategy | `jwt.strategy.ts` | — | Verify JWT, nạp user từ DB, chặn user không `active` |
@@ -42,6 +44,8 @@ Module xác thực: đăng nhập bằng Google (admin thêm bước nhập mã 
 | POST | `/api/auth/refresh` | Public | Làm mới access token, body `{ refreshToken }` |
 | POST | `/api/auth/2fa/verify` | Public | Admin nhập mã, body `{ challengeId, code }` → token |
 | POST | `/api/auth/2fa/resend` | Public | Gửi lại mã, body `{ challengeId }` |
+| POST | `/api/auth/app-login/state` | Public | Phát `state` dùng một lần, không body |
+| POST | `/api/auth/app-login/claim` | JWT, chỉ admin + `AUTH_ME` | Đánh dấu `state` đã dùng, body `{ state }` → `204` |
 | POST | `/api/auth/logout` | JWT + `AUTH_ME` | Đăng xuất: thu hồi mọi access/refresh token của tài khoản (mọi thiết bị) |
 | GET | `/api/auth/me` | JWT + `AUTH_ME` | Thông tin user hiện tại |
 | GET | `/api/auth/permissions` | JWT + `USER_ADMIN_VIEW` | Danh sách mọi permission `{ data: [{ code, name }] }` (suy từ enum `Permission`) |
@@ -58,6 +62,10 @@ Với user `role=admin`, response (201) không có token mà là `{ "mfaRequired
 
 **POST `/api/auth/2fa/resend`** — `challengeId`. Response `200 { "expiresAt", "resendsLeft" }`. Lỗi: 401 2221/2222, 429 2223/2224, 503 2301.
 
+**POST `/api/auth/app-login/state`** — response `200 { "state": "<43 ký tự base64url>", "expiresIn": 300 }`.
+
+**POST `/api/auth/app-login/claim`** — `state` khớp `^[A-Za-z0-9_-]{16,128}$`. `204` không body. `400` / 2230 khi state không tồn tại, hết hạn hoặc đã dùng (cùng một message); `400` khi sai định dạng; `403` / 9001 khi không phải admin (state chưa bị dùng); `401` khi không có token hoặc token admin chưa qua 2FA.
+
 **POST `/api/auth/refresh`** — body `RefreshTokenDto`: `refreshToken` (string, not empty). Response `{ accessToken, user }` (không phát hành refresh token mới). Mọi lỗi trong quá trình verify đều trả `401 Invalid refresh token`.
 
 **POST `/api/auth/logout`** — không body; header `Authorization: Bearer <access token>`. Response `200 { "success": true }` (không phải 201). Sau đó mọi access và refresh token đã phát hành cho tài khoản này (kể cả ở thiết bị khác) bị từ chối: gọi API bằng access token → `401 Invalid access token` (không `errorCode`), `POST /api/auth/refresh` → `401` / 2202. Gọi lại bằng chính access token vừa bị thu hồi → 401 (đăng nhập lại rồi gọi tiếp thì 200). Không có token → 401; thiếu quyền `AUTH_ME` → 403 / 9001. Không có ca lỗi nghiệp vụ riêng.
@@ -67,6 +75,8 @@ Với user `role=admin`, response (201) không có token mà là `{ "mfaRequired
 ### 4.2 Dữ liệu
 
 `admin_login_challenges` (migration `1798701630685`): `user_id` (FK users CASCADE), `code_hash`, `expires_at`, `failed_attempts` (CHECK 0–5), `resend_count` (CHECK 0–3), `last_sent_at`, `consumed_at`, `superseded_at`; index `(user_id, created_at)`. Dòng cũ không được xoá tự động.
+
+`app_login_states` (migration `1798802073333`): `state_hash` (SHA-256, `UQ_app_login_states_state_hash`), `expires_at`, `used_at` (null), `user_id` (null, FK users SET NULL, điền khi claim); index `expires_at`, `user_id`. Không lưu state gốc. Dòng hết hạn (kể cả đã dùng) bị xoá mỗi khi phát state mới.
 
 Dùng bảng `users` — xem [user](user.md). Module chỉ đọc/ghi các cột `email`, `name`, `image`, `provider`, `provider_id`, `role`, `permissions`, `status`, `token_version`.
 
@@ -108,6 +118,8 @@ Thư gửi mã do `loginCodeMail` (`two-factor-mail.util.ts`, spec auth/0006, 00
 
 Token của admin mang claim `mfa: true`. `JwtStrategy` (401 không `errorCode`) và `refresh` (2202) từ chối token của admin thiếu claim này, kể cả token cấp trước khi có 2FA hoặc trước khi user được nâng lên admin.
 
+**State cho `/app-login` (`AppLoginService`, spec auth/0007)**: phát thì xoá dòng đã hết hạn, sinh 32 byte ngẫu nhiên, lưu hash với hạn 300 giây. Claim là một câu `UPDATE … SET used_at, user_id WHERE state_hash = ? AND used_at IS NULL AND expires_at > now()`; 0 dòng → 2230. Hai claim đồng thời chỉ một bên thắng. Guard chặn non-admin trước khi chạm DB.
+
 **Token**
 
 | Token | Secret | Hết hạn | Payload |
@@ -125,7 +137,7 @@ Claim `tv` = `users.token_version` lúc ký. Token chỉ hợp lệ khi `(payloa
 
 **Đăng xuất (`AuthService.logout`)**: gọi `UserService.revokeTokens` (module user là chủ bảng `users`), một câu `UPDATE users SET token_version = token_version + 1 WHERE id = …` nguyên tử (`Repository.increment`), không đọc rồi ghi, không transaction nhiều bước; nhiều lần gọi đồng thời không mất lần tăng. Đăng xuất là **mọi thiết bị** của tài khoản, không có đăng xuất từng thiết bị. Để lần tăng không bị ghi đè, các chỗ ghi `users` sau khi tải entity (`refreshGoogleProfile` khi đăng nhập lại, `UserService.update`) ghi từng cột bằng `update()` thay vì `save()` cả entity.
 
-Giới hạn tần suất: `POST /api/auth/google` và `POST /api/auth/refresh` bị giới hạn chặt (`RATE_LIMIT_AUTH_PER_MINUTE`, mặc định 10/phút/IP); vượt → 429 / 9201 (xem [common](common.md) 4.3).
+Giới hạn tần suất: `POST /api/auth/google`, `POST /api/auth/refresh` và `POST /api/auth/app-login/state` bị giới hạn chặt (`RATE_LIMIT_AUTH_PER_MINUTE`, mặc định 10/phút/IP); vượt → 429 / 9201 (xem [common](common.md) 4.3).
 
 ### 4.5 Error code
 
@@ -148,6 +160,7 @@ Lỗi nghiệp vụ dùng `throwAppError` (HTTP 401, enum `EAuthErrorCode`, ti�
 | 2223 | `AUTH_MFA_RESEND_LIMIT` | 429 | Hết 3 lần gửi lại |
 | 2224 | `AUTH_MFA_RESEND_TOO_SOON` | 429 | Gửi lại trước 60 giây |
 | 2225 | `AUTH_MFA_TOO_MANY_REQUESTS` | 429 | Quá 5 lần đăng nhập admin trong 1 giờ |
+| 2230 | `AUTH_APP_LOGIN_STATE_INVALID` | 400 | Claim state không tồn tại, hết hạn hoặc đã dùng |
 
 `JwtStrategy.validate` (xác thực mỗi request) cố ý vẫn ném `UnauthorizedException` thô (HTTP 401, **không có** `errorCode`): `Invalid access token` khi gọi API bằng refresh token, token không có `type: 'access'`, hoặc access token đã bị thu hồi bởi đăng xuất (`tv` lệch); `User not found or disabled` khi user không tồn tại/bị khoá. Nhờ đó 401 của guard phân biệt được với 401 nghiệp vụ (có `errorCode`).
 
@@ -163,6 +176,8 @@ Lỗi permission (9001/9002) do `PermissionsGuard` phát sinh — xem [common](c
 
 `two-factor` được phủ bởi flow `test/flows/auth/two-factor.flow.ts` (một lần dùng, hết hạn, khoá sau 5 lần kể cả đồng thời, gửi lại, trần 5 lần/giờ, gửi mail lỗi, CHECK); `auth.service.spec.ts` phủ thêm nhánh admin và yêu cầu claim `mfa`.
 
+`app-login.util.spec.ts` (dạng state, hash) và flow `test/flows/auth/app-login.flow.ts` (một lần dùng, hết hạn, chưa phát, sai định dạng, non-admin, claim đồng thời, dọn dòng hết hạn, UNIQUE); giới hạn phát state ở `test/flows/rate-limit/rate-limit.flow.ts`.
+
 `auth.service.spec.ts`:
 - `AuthService tokens`: access/refresh có claim `type` khác nhau; refresh token đổi được access token mới; access token và token cũ không có `type` bị từ chối khi refresh; user bị `disabled` bị từ chối.
 - `JwtStrategy.validate`: nhận access token; từ chối refresh token và payload không có `type`.
@@ -174,6 +189,9 @@ Lỗi permission (9001/9002) do `PermissionsGuard` phát sinh — xem [common](c
 
 ### 4.8 Lưu ý hiện trạng
 
+- `POST /api/auth/app-login/state` là public: `state` chứng minh do BE phát, không chứng minh request đến từ app thật (ai cũng xin được một `state` còn hạn).
+- Admin phải đăng nhập và nhập mã 2FA trong 300 giây kể từ khi phát `state`.
+- `POST /api/auth/app-login/claim` là route `@AdminOnly` duy nhất ngoài `/api/admin` (ngoại lệ khai báo ở `test/flows/access/route-table.flow.ts`).
 - Route `/api/auth/permissions` yêu cầu `USER_ADMIN_VIEW`, không gắn `@AdminOnly` vì không thuộc `/api/admin`.
 - `JWT_SECRET` cũng là khoá HMAC của mã 2FA: đổi secret làm mọi mã đang chờ mất hiệu lực.
 - Access và refresh token dùng chung `JWT_SECRET`, phân biệt bằng claim `type`; refresh không xoay vòng (response chỉ có `accessToken` mới, không phát refresh token mới).
@@ -185,3 +203,7 @@ Lỗi permission (9001/9002) do `PermissionsGuard` phát sinh — xem [common](c
 - User bị admin gỡ quyền `AUTH_ME` không gọi được `logout` (403 / 9001); user mặc định luôn có quyền này.
 - Chạy bản BE cũ sau khi đã có token bị thu hồi (`tv` > 0) thì token đó dùng lại được, vì bản cũ không kiểm `tv`.
 - `permission` danh sách trả bởi `/api/auth/permissions` gồm toàn bộ enum `Permission`, không lọc theo user.
+
+### 4.9 Thiết kế & pattern
+
+- State `/app-login`: compare-and-set bằng một câu `UPDATE` có điều kiện, không khoá dòng (spec auth/0007).
