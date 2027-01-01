@@ -6,6 +6,7 @@ GET    /api/addresses                                   AUTH   ADDRESS_VIEW(4000
 POST   /api/addresses                                   AUTH   ADDRESS_CREATE(4001)
 DELETE /api/addresses/:id                               AUTH   ADDRESS_DELETE(4003)
 PATCH  /api/addresses/:id                               AUTH   ADDRESS_UPDATE(4002)
+GET    /api/admin/audit-logs                            ADMIN  AUDIT_ADMIN_VIEW(19000)
 GET    /api/admin/categories                            ADMIN  CATEGORY_VIEW(7003)
 POST   /api/admin/categories                            ADMIN  CATEGORY_CREATE(7000)
 DELETE /api/admin/categories/:id                        ADMIN  CATEGORY_DELETE(7002)

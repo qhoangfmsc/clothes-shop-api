@@ -129,6 +129,11 @@ export enum Permission {
   REVIEW_ADMIN_VIEW = 18000,
   REVIEW_ADMIN_MODERATE = 18001,
   REVIEW_ADMIN_REPLY = 18002,
+
+  // ============================================
+  // AUDIT ADMIN (190xx)
+  // ============================================
+  AUDIT_ADMIN_VIEW = 19000,
 }
 
 /**

@@ -129,6 +129,7 @@ Format `[MM][SS]`, nhóm theo module.
 | Return admin | `RETURN_ADMIN_VIEW 16000`, `RETURN_ADMIN_PROCESS 16001` |
 | Review (khách) | `REVIEW_CREATE 17000`, `REVIEW_VIEW 17001`, `REVIEW_VOTE 17002` |
 | Review admin | `REVIEW_ADMIN_VIEW 18000`, `REVIEW_ADMIN_MODERATE 18001`, `REVIEW_ADMIN_REPLY 18002` |
+| Audit admin | `AUDIT_ADMIN_VIEW 19000` |
 
 `DEFAULT_USER_PERMISSIONS` (gán cho user mới đăng nhập lần đầu, role `user`): `AUTH_ME`, `AUTH_REFRESH`, toàn bộ nhóm Cart, Order (khách), Payment (khách), Return (khách), Review (khách), Address, Wishlist. Admin không cần khai báo.
 

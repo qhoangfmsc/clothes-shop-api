@@ -28,6 +28,43 @@ describe('Flow: audit log', () => {
     ip: expect.stringContaining('127.0.0.1'),
   });
 
+  it('lists logs for admins, newest first, with filters, search and paging', async () => {
+    const product = await b.product();
+    await t.api.patch(`/api/admin/products/${product.id}`).set(bearer(t, admin)).send({ priceVnd: 400_000 }).expect(200);
+    await t.api.put('/api/admin/site-config/EXCHANGE_RATE').set(bearer(t, admin)).send({ value: '{"vndPerUsd":26000}' }).expect(200);
+    const list = async (query: string) => (await t.api.get(`/api/admin/audit-logs?${query}`).set(bearer(t, admin)).expect(200)).body;
+    const actions = async (query: string) => (await list(query)).data.map((row: { action: string }) => row.action);
+
+    expect(await actions('')).toEqual(['PRICING_CONFIG_CHANGED', 'PRODUCT_PRICE_CHANGED']);
+    expect(await actions('sort=createdAt')).toEqual(['PRODUCT_PRICE_CHANGED', 'PRICING_CONFIG_CHANGED']);
+    expect(await actions('action=PRODUCT_PRICE_CHANGED')).toEqual(['PRODUCT_PRICE_CHANGED']);
+    expect(await actions(`search=${product.id}`)).toEqual(['PRODUCT_PRICE_CHANGED']);
+    expect(await actions(`userId=${admin.id}`)).toHaveLength(2);
+    expect(await actions('userId=nobody')).toEqual([]);
+    expect(await actions('minCreatedAt=2999-01-01T00:00:00Z')).toEqual([]);
+    expect(await actions('maxCreatedAt=2000-01-01T00:00:00Z')).toEqual([]);
+
+    const page = await list('limit=1&page=2');
+    expect(page).toMatchObject({ total: 2, page: 2, limit: 1, totalPages: 2 });
+    expect(page.data[0]).toMatchObject({
+      action: 'PRODUCT_PRICE_CHANGED',
+      actorId: admin.id,
+      actorEmail: admin.email,
+      targetId: product.id,
+    });
+  });
+
+  it('refuses bad queries and non-admins', async () => {
+    const get = (query: string) => t.api.get(`/api/admin/audit-logs?${query}`);
+
+    await get('action=NOPE').set(bearer(t, admin)).expect(400);
+    await get('minCreatedAt=yesterday').set(bearer(t, admin)).expect(400);
+    await get('').expect(401);
+    const staff = await b.user({ permissions: [19000] });
+    const res = await get('').set(bearer(t, staff)).expect(403);
+    expect(res.body.errorCode).toBe(9001);
+  });
+
   it('records a product price change with old and new values, and nothing when the price stays', async () => {
     const product = await b.product();
     const patch = (body: object) => t.api.patch(`/api/admin/products/${product.id}`).set(bearer(t, admin)).send(body);

@@ -109,7 +109,7 @@ Trạng thái: **Có** = đã có test cover luồng · **Unit** = chỉ có uni
 | order (admin) | Đổi trạng thái đơn theo bảng chuyển (pending → … → completed), chuyển sai → 1302, trạng thái cuối, trạng thái không tồn tại | Flow | `flows/order-payment/order-status.flow.ts` | Có |
 | auth | Đăng nhập Google (Google giả ở biên; access token sai audience bị từ chối), tạo/cập nhật user, refresh token (2202), đăng xuất thu hồi token (`tokenVersion`: access/refresh bị từ chối, user khác không ảnh hưởng, đăng nhập lại, lặp lại, đồng thời, `CK_users_token_version`), `me`, danh sách permission, 401/403 của guard | Flow | `flows/auth/auth.flow.ts` | Có (batch 20) |
 | auth (2FA admin) | Mã qua email, dùng một lần, hết hạn, khoá sau 5 lần sai (đồng thời), gửi lại, trần đăng nhập/giờ, gửi mail lỗi | Flow | `flows/auth/two-factor.flow.ts` | Có |
-| audit | Đổi giá, tỷ giá, khoá/đổi quyền user, hoàn tiền sinh đúng nhật ký; thao tác bị từ chối không sinh | Flow | `flows/audit/audit-log.flow.ts` | Có |
+| audit | Đổi giá, tỷ giá, khoá/đổi quyền user, hoàn tiền sinh đúng nhật ký; thao tác bị từ chối không sinh; API xem: filter, search, phân trang, 400/401/403 | Flow | `flows/audit/audit-log.flow.ts` | Có |
 | user (admin) | Danh sách, chi tiết, sửa `role`/`status`/`permissions` (hiệu lực ngay, tự sửa 1402, 1401) | Flow | `flows/user/user.flow.ts` | Có (batch 20–21) |
 | cart | Xem giỏ (Vnd/Usd, giá hiện tại), thêm (cộng dồn, size/màu, 1001/2003/1303), đổi số lượng, xoá dòng, xoá sạch, validation từng field | Flow | `flows/cart/cart.flow.ts` | Có (batch 08) |
 | wishlist | Thêm (idempotent, 404 / 1001), danh sách (chỉ của mình, Vnd/Usd), kiểm tra, bỏ (idempotent), dọn khi xoá sản phẩm | Flow | `flows/wishlist/wishlist.flow.ts` | Có (batch 19) |
