@@ -13,6 +13,8 @@ const production = (overrides: Record<string, unknown> = {}) => ({
   GOOGLE_CLIENT_ID: 'client-id',
   SEPAY_WEBHOOK_SECRET: 'whsec',
   SEPAY_RECEIVING_ACCOUNT: '0123456789',
+  RESEND_API_KEY: 'mail-key',
+  SYSTEM_MAIL: 'shop@example.com',
   ...overrides,
 });
 const message = (config: Record<string, unknown>) => {
@@ -56,6 +58,8 @@ describe('validateEnv', () => {
     'POSTGRES_DATABASE',
     'GOOGLE_CLIENT_ID',
     'SEPAY_WEBHOOK_SECRET',
+    'RESEND_API_KEY',
+    'SYSTEM_MAIL',
     'SEPAY_RECEIVING_ACCOUNT',
     'CORS_ORIGINS',
   ])('refuses production without %s', (key) => {

@@ -2,7 +2,7 @@ import { type Builders, bearer, createBuilders, createTestApp, type TestApp, tru
 import { createQr, deliveredPaidOrder, placeAndPayOrder, placeOrder, sendTransfer } from '../order-payment/steps';
 import { requestReturn } from '../return/steps';
 
-/** Batch 24 (pending-count): số việc chờ xử lý cho badge menu admin, theo quyền, khớp với các danh sách. */
+/** Batch 24 (pending-count): số việc chờ xử lý cho badge menu admin, chỉ admin, khớp với các danh sách. */
 describe('Flow: admin pending counts', () => {
   let t: TestApp;
   let b: Builders;
@@ -85,32 +85,10 @@ describe('Flow: admin pending counts', () => {
     expect(res.body.data).toMatchObject({ reviews: 1, returns: 0, refunds: 0 });
   });
 
-  it('returns only the keys a non-admin may see', async () => {
-    const admin = await b.admin();
-    await seedWork(admin);
-    const reviewer = await b.user({ permissions: [18000] });
-    const orderClerk = await b.user({ permissions: [9000] });
-    const cashier = await b.user({ permissions: [14000] });
-    const returns = await b.user({ permissions: [16000] });
+  it('answers 403 / 9001 for anyone who is not an admin, whatever view permissions they hold', async () => {
+    const staff = await b.user({ permissions: [9000, 14000, 16000, 18000] });
 
-    expect((await counts(reviewer).expect(200)).body).toEqual({ data: { reviews: 2 } });
-    expect((await counts(orderClerk).expect(200)).body).toEqual({ data: { orders: 2 } });
-    expect((await counts(cashier).expect(200)).body).toEqual({ data: { payments: 1, refunds: 1 } });
-    expect((await counts(returns).expect(200)).body).toEqual({ data: { returns: 1 } });
-  });
-
-  it('answers 0 (not a missing key) for a permitted area with nothing waiting', async () => {
-    const reviewer = await b.user({ permissions: [18000] });
-
-    const res = await counts(reviewer).expect(200);
-
-    expect(res.body).toEqual({ data: { reviews: 0 } });
-  });
-
-  it('answers 403 / 9001 for a customer without any of the four view permissions', async () => {
-    const customer = await b.user();
-
-    const res = await counts(customer);
+    const res = await counts(staff);
 
     expect([res.status, res.body.errorCode]).toEqual([403, 9001]);
   });

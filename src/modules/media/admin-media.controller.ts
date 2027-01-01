@@ -1,3 +1,4 @@
+import { AdminOnly } from '@common/decorator/admin-only.decorator';
 import { Permissions } from '@common/decorator/permissions.decorator';
 import { RateLimit } from '@common/decorator/rate-limit.decorator';
 import { Permission } from '@common/permissions/permissions.constant';
@@ -10,6 +11,7 @@ import { MediaService } from './media.service';
 
 @ApiTags('Admin — Media')
 @Controller('api/admin/media')
+@AdminOnly()
 @ApiBearerAuth()
 export class AdminMediaController {
   constructor(private readonly mediaService: MediaService) {}

@@ -1,6 +1,6 @@
 # return (`src/modules/return`)
 
-> Cập nhật lần cuối: 2026-10-25
+> Cập nhật lần cuối: 2026-12-31
 
 ## 1. Tổng quan
 
@@ -27,7 +27,7 @@ Mỗi nhóm chức năng là một thư mục (cell, quy ước `docs/specs/comm
 | Cell | Thư mục | Controller | Route prefix | Truy cập | Chức năng |
 |---|---|---|---|---|---|
 | Yêu cầu của khách | `request/` | `return.controller.ts` | `/api/returns` | JWT + permission | Tra cứu đơn trả được không, tạo yêu cầu, list, chi tiết, huỷ |
-| Xử lý của cửa hàng | `processing/` | `admin-return.controller.ts` | `/api/admin/returns` | JWT + permission | List, chi tiết, duyệt, từ chối, xác nhận đã nhận hàng, `countRequested` |
+| Xử lý của cửa hàng | `processing/` | `admin-return.controller.ts` | `/api/admin/returns` | JWT, chỉ `role=admin` | List, chi tiết, duyệt, từ chối, xác nhận đã nhận hàng, `countRequested` |
 | Dùng chung | `shared/` | — | — | — | Entity `ReturnRequest`, `ReturnRequestItem`, hằng số, `return-eligibility.util.ts` (hàm thuần tính đơn có trả được không và số lượng còn trả được từng dòng), `return-active-quantities.util.ts`, `return-status.util.ts`, `return-view.util.ts` (dựng view tiền VND/USD), `shared/return-refund-state.util.ts` |
 
 ## 4. Chi tiết

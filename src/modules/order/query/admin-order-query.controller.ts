@@ -1,3 +1,4 @@
+import { AdminOnly } from '@common/decorator/admin-only.decorator';
 import { Permissions } from '@common/decorator/permissions.decorator';
 import { Permission } from '@common/permissions/permissions.constant';
 import { Controller, Get, Param, Query } from '@nestjs/common';
@@ -7,6 +8,7 @@ import { OrderQueryService } from './order-query.service';
 
 @ApiTags('Admin — Orders')
 @Controller('api/admin/orders')
+@AdminOnly()
 @ApiBearerAuth()
 export class AdminOrderQueryController {
   constructor(private readonly queryService: OrderQueryService) {}

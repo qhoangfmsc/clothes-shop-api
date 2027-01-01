@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { AuditModule } from '../audit/audit.module';
 import { Category } from '../category/category.entity';
 import { SubCategory } from '../category/sub-category.entity';
 import { CurrencyModule } from '../currency/currency.module';
@@ -11,7 +12,7 @@ import { ProductCatalogQueryService } from './catalog/product-catalog-query.serv
 import { Product } from './shared/product.entity';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Product, Category, SubCategory]), CurrencyModule],
+  imports: [TypeOrmModule.forFeature([Product, Category, SubCategory]), CurrencyModule, AuditModule],
   controllers: [ProductCatalogController, AdminProductController],
   providers: [ProductCatalogQueryService, ProductAdminQueryService, ProductAdminService],
   exports: [ProductCatalogQueryService],

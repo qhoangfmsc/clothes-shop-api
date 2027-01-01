@@ -2,8 +2,9 @@ import { throwAppError } from '@common/exceptions/app.exception';
 import { ESiteConfigErrorCode } from '@common/exceptions/error-codes';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
-import { SITE_CONFIG_KEY_TYPE, SiteConfigKey } from './site-config.constant';
+import { EntityManager, Repository } from 'typeorm';
+import { AuditService } from '../audit/audit.service';
+import { PRICING_CONFIG_KEYS, SITE_CONFIG_KEY_TYPE, SiteConfigKey } from './site-config.constant';
 import { SiteConfig } from './site-config.entity';
 import { SITE_CONFIG_VALUE_VALIDATORS } from './site-config.validators';
 
@@ -12,6 +13,7 @@ export class SiteConfigService {
   constructor(
     @InjectRepository(SiteConfig)
     private readonly siteConfigRepo: Repository<SiteConfig>,
+    private readonly auditService: AuditService,
   ) {}
 
   // ============================================
@@ -60,6 +62,7 @@ export class SiteConfigService {
     // so BaseEntity's @BeforeInsert() id generator never runs and inserting
     // a never-before-configured key fails with a NOT NULL violation on "id".
     let config = await this.siteConfigRepo.findOne({ where: { key: key as SiteConfigKey } });
+    const previous = config?.value ?? null;
     if (config) {
       config.value = validated;
       config.type = type;
@@ -67,7 +70,12 @@ export class SiteConfigService {
       config = this.siteConfigRepo.create({ key: key as SiteConfigKey, type, value: validated });
     }
 
-    return { data: await this.siteConfigRepo.save(config) };
+    const saved = await this.siteConfigRepo.manager.transaction(async (manager) => {
+      const result = await manager.save(config);
+      await this.recordPricingChange(result.key, previous, validated, manager);
+      return result;
+    });
+    return { data: saved };
   }
 
   async delete(key: string) {
@@ -75,7 +83,20 @@ export class SiteConfigService {
     if (!config) {
       throwAppError(ESiteConfigErrorCode.SITE_CONFIG_NOT_FOUND);
     }
-    await this.siteConfigRepo.remove(config);
+    const { key: removedKey, value } = config;
+    await this.siteConfigRepo.manager.transaction(async (manager) => {
+      await manager.remove(config);
+      await this.recordPricingChange(removedKey, value, null, manager);
+    });
     return { message: 'Site config deleted successfully' };
+  }
+
+  /** Chỉ key làm đổi số tiền khách trả (tỷ giá, phí ship) mới vào nhật ký */
+  private async recordPricingChange(key: SiteConfigKey, from: string | null, to: string | null, manager: EntityManager) {
+    if (!PRICING_CONFIG_KEYS.includes(key) || from === to) return;
+    await this.auditService.record(
+      { action: 'PRICING_CONFIG_CHANGED', targetType: 'site_config', targetId: key, metadata: { from, to } },
+      manager,
+    );
   }
 }

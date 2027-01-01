@@ -4,6 +4,7 @@ import { JwtService } from '@nestjs/jwt';
 import { JwtPayload } from './auth.constant';
 import { AuthService } from './auth.service';
 import { JwtStrategy } from './jwt.strategy';
+import { TokenService } from './token.service';
 
 const SECRET = 'test-secret';
 const user = {
@@ -28,18 +29,18 @@ function setup(found: any = user) {
     update: jest.fn(async () => undefined),
   };
   const userService: any = { revokeTokens: jest.fn(async () => undefined) };
-  const service = new AuthService(userRepo, jwtService, {} as any, configService, userService);
+  const audit: any = { record: jest.fn(async () => undefined) };
+  const googleAuth: any = { resolve: jest.fn(async () => ({ email: user.email, name: 'A', picture: '', sub: 'g1' })) };
+  const twoFactor: any = { start: jest.fn(async () => ({ mfaRequired: true, challengeId: 'c1' })) };
+  const tokenService = new TokenService(jwtService, configService, audit);
+  const service = new AuthService(userRepo, googleAuth, userService, tokenService, twoFactor);
   const strategy = new JwtStrategy(configService, userRepo);
-  return { service, strategy, jwtService, userRepo, userService };
+  return { service, strategy, jwtService, userRepo, userService, twoFactor, audit };
 }
 
 async function login(service: AuthService, jwtService: JwtService) {
-  const googleAuth: any = { verifyIdToken: jest.fn(async () => ({ email: user.email, name: 'A', picture: '', sub: 'g1' })) };
-  const s: any = service;
-  s.googleAuthService = googleAuth;
-  s.userRepo.save = jest.fn(async (u: any) => u);
-  const idToken = 'a.b.c';
-  const { accessToken, refreshToken } = await service.googleLogin(idToken);
+  (service as any).userRepo.save = jest.fn(async (u: any) => u);
+  const { accessToken, refreshToken } = (await service.googleLogin('a.b.c')) as { accessToken: string; refreshToken: string };
   return {
     accessToken,
     refreshToken,
@@ -150,5 +151,26 @@ describe('JwtStrategy.validate', () => {
 
   it('exposes the dev default secret in one place', () => {
     expect(DEFAULT_JWT_SECRET).toBe('dev-secret-change-me');
+  });
+});
+
+describe('admin two-factor requirement', () => {
+  const admin = { ...user, role: 'admin' };
+
+  it('gives an admin a challenge instead of tokens', async () => {
+    const { service, twoFactor, audit } = setup(admin);
+    await expect(service.googleLogin('a.b.c')).resolves.toEqual({ mfaRequired: true, challengeId: 'c1' });
+    expect(twoFactor.start).toHaveBeenCalledWith(expect.objectContaining({ role: 'admin' }));
+    expect(audit.record).not.toHaveBeenCalled();
+  });
+
+  it('rejects admin access and refresh tokens without the `mfa` claim, accepts them with it', async () => {
+    const { service, strategy, jwtService } = setup(admin);
+    const claims = { sub: 'u1', email: user.email, role: 'admin' };
+    await expect(strategy.validate({ ...claims, type: 'access' })).rejects.toMatchObject({ status: 401 });
+    await expect(strategy.validate({ ...claims, type: 'access', mfa: true })).resolves.toMatchObject({ id: 'u1' });
+    await expect(service.refreshToken(jwtService.sign({ ...claims, type: 'refresh' }))).rejects.toMatchObject(invalidRefreshToken);
+    const refreshed = await service.refreshToken(jwtService.sign({ ...claims, type: 'refresh', mfa: true }));
+    expect((jwtService.decode(refreshed.accessToken) as JwtPayload).mfa).toBe(true);
   });
 });

@@ -38,7 +38,7 @@ describe('OrderStatusService cancel rules with payments and refunds', () => {
     };
     const refundRepo: any = { find: (opts: any) => manager.find(Refund, opts) };
     const refundQueries = new RefundQueryService(refundRepo, {} as any);
-    const refundService = new RefundService(dataSource, refundRepo, refundQueries);
+    const refundService = new RefundService(dataSource, refundRepo, refundQueries, { record: async () => undefined } as any);
     const service = new OrderStatusService(
       dataSource,
       paymentService,

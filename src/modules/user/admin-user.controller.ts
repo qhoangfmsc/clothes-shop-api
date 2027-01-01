@@ -1,3 +1,4 @@
+import { AdminOnly } from '@common/decorator/admin-only.decorator';
 import { CurrentUser } from '@common/decorator/current-user.decorator';
 import { Permissions } from '@common/decorator/permissions.decorator';
 import { Permission } from '@common/permissions/permissions.constant';
@@ -10,6 +11,7 @@ import { UserService } from './user.service';
 
 @ApiTags('Admin — Users')
 @Controller('api/admin/users')
+@AdminOnly()
 @ApiBearerAuth()
 export class AdminUserController {
   constructor(private readonly userService: UserService) {}

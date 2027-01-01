@@ -1,6 +1,6 @@
 # collection (`src/modules/collection`)
 
-> Cập nhật lần cuối: 2026-10-23
+> Cập nhật lần cuối: 2026-12-31
 
 ## 1. Tổng quan
 
@@ -24,7 +24,7 @@ Module bộ sưu tập: nhóm các sản phẩm theo chủ đề/mùa (ví dụ 
 | Submodule | Controller | Route prefix | Truy cập | Chức năng |
 |---|---|---|---|---|
 | Public | `collection.controller.ts` | `/api/collections` | `@Public()` | List có search/sort/phân trang hoặc 1 bộ sưu tập theo `slug` |
-| Admin | `admin-collection.controller.ts` | `/api/admin/collections` | JWT + permission | List, tạo, sửa, xoá |
+| Admin | `admin-collection.controller.ts` | `/api/admin/collections` | JWT, chỉ `role=admin` | List, tạo, sửa, xoá |
 
 ## 4. Chi tiết
 

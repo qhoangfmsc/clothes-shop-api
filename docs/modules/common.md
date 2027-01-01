@@ -1,6 +1,6 @@
 # common & core (`src/common`, `src/core`, `src/main*.ts`, `src/migrations`)
 
-> Cập nhật lần cuối: 2026-12-18
+> Cập nhật lần cuối: 2026-12-31
 
 ## 1. Tổng quan
 
@@ -87,19 +87,23 @@ Phần hạ tầng dùng chung cho mọi module: bootstrap ứng dụng, guard x
 
 1. Route `@Public()` → cho qua.
 2. `request.user.role === 'admin'` → cho qua mọi permission.
-3. Lấy `@Permissions(...)` (method hoặc class). Không khai báo → ném `NO_PERMISSION_DEFINED (9002)`, HTTP 500, message yêu cầu thêm decorator.
-4. User cần có **ít nhất một** permission trong danh sách (`user.permissions` là mảng số). Thiếu → `PERMISSION_DENIED (9001)`, HTTP 403.
+3. Route `@AdminOnly()` (mọi controller `/api/admin/*`) → user khác bị 403 / 9001 dù có permission.
+4. Lấy `@Permissions(...)` (method hoặc class). Không khai báo → ném `NO_PERMISSION_DEFINED (9002)`, HTTP 500, message yêu cầu thêm decorator.
+5. User cần có **ít nhất một** permission trong danh sách (`user.permissions` là mảng số). Thiếu → `PERMISSION_DENIED (9001)`, HTTP 403.
 
 Decorators:
 
 | Decorator | Tác dụng |
 |---|---|
 | `@Public()` | Đặt metadata `isPublic` |
+| `@AdminOnly()` | Đặt metadata `adminOnly`: chỉ `role=admin` |
 | `@Permissions(...codes)` | Đặt metadata `permissions` |
 | `@CurrentUser(field?)` | Lấy `request.user` (entity `User` do `JwtStrategy.validate` trả về) hoặc 1 field của nó |
 | `@ApiEndpoint(summary, { method, auth })` | Gộp `ApiOperation` + `ApiOk/CreatedResponse` (+ `ApiBearerAuth`); hiện chưa module nào dùng |
 
-**Rate limit** (`RateLimitGuard`, spec common/0010): `APP_GUARD` **đầu tiên**, trước `JwtAuthGuard`, nên request chưa xác thực cũng bị đếm. Mỗi cặp (route, IP) có một bộ đếm trong cửa sổ 60 giây (spec 0017: nếu đặt `REDIS_URL` thì kho Redis dùng chung giữa các instance — cửa sổ cố định, INCR + PEXPIRE nguyên tử qua Lua, `common/utils/rate-limit.storage.ts`; Redis lỗi thì đếm tạm in-memory theo từng instance, cảnh báo tối đa 1 lần/phút, API không lỗi; không đặt `REDIS_URL` thì kho in-memory của `@nestjs/throttler`, mỗi instance đếm riêng). Mặc định 120 request/phút; `@RateLimit('auth')` (10/phút) cho `POST /api/auth/google` và `/api/auth/refresh`; `@RateLimit('upload')` (20/phút) cho `POST /api/admin/media` và `POST /api/reviews/images`; `@SkipRateLimit()` cho `POST /api/webhooks/sepay`, `GET /`, `GET /health`. Vượt giới hạn → HTTP 429, `errorCode 9201`, header `Retry-After`, không chạm DB. IP lấy từ `req.ip` với `trust proxy = TRUST_PROXY`: sau Render phải ≥ 1, nếu không mọi client chung một bộ đếm; không có proxy thì phải là 0, nếu không client giả `X-Forwarded-For` để né giới hạn.
+**Rate limit** (`RateLimitGuard`, spec common/0010): `APP_GUARD` **đầu tiên**, trước `JwtAuthGuard`, nên request chưa xác thực cũng bị đếm. Mỗi cặp (route, IP) có một bộ đếm trong cửa sổ 60 giây (spec 0017: nếu đặt `REDIS_URL` thì kho Redis dùng chung giữa các instance — cửa sổ cố định, INCR + PEXPIRE nguyên tử qua Lua, `common/utils/rate-limit.storage.ts`; Redis lỗi thì đếm tạm in-memory theo từng instance, cảnh báo tối đa 1 lần/phút, API không lỗi; không đặt `REDIS_URL` thì kho in-memory của `@nestjs/throttler`, mỗi instance đếm riêng). Mặc định 120 request/phút; `@RateLimit('auth')` (10/phút) cho `POST /api/auth/google`, `/api/auth/refresh`, `/api/auth/2fa/verify` và `/api/auth/2fa/resend`; `@RateLimit('upload')` (20/phút) cho `POST /api/admin/media` và `POST /api/reviews/images`; `@SkipRateLimit()` cho `POST /api/webhooks/sepay`, `GET /`, `GET /health`. Vượt giới hạn → HTTP 429, `errorCode 9201`, header `Retry-After`, không chạm DB. IP lấy từ `req.ip` với `trust proxy = TRUST_PROXY`: sau Render phải ≥ 1, nếu không mọi client chung một bộ đếm; không có proxy thì phải là 0, nếu không client giả `X-Forwarded-For` để né giới hạn.
+
+**Ngữ cảnh request** (`common/middleware/request-context.middleware.ts`, đăng ký trong `configureApp` sau body parser): `AsyncLocalStorage` giữ request hiện tại để [audit](audit.md) lấy `ip` và `user`.
 
 ### 4.4 Permission (`Permission` enum)
 
@@ -176,7 +180,8 @@ Format `[MM][EE]` (4 chữ số). `throwAppError(errorCode, message?, statusCode
 | 19xx | Review | `EReviewErrorCode` | 1901–1909 |
 | 20xx | Cart | `ECartErrorCode` | 2001–2004 |
 | 21xx | Address | `EAddressErrorCode` | 2101 |
-| 22xx | Auth | `EAuthErrorCode` | 2201–2203, 2210–2212 |
+| 22xx | Auth | `EAuthErrorCode` | 2201–2203, 2210–2212, 2220–2225 |
+| 23xx | Mail | `EMailErrorCode` | 2301 |
 | 90xx | Permission | `EPermissionErrorCode` | 9001 `PERMISSION_DENIED`, 9002 `NO_PERMISSION_DEFINED` |
 | 92xx | Rate limit | `ERateLimitErrorCode` | 9201 `RATE_LIMITED` (HTTP 429) |
 | 91xx | Toàn vẹn DB (lưới an toàn của filter) | `EDatabaseErrorCode` | 9101 `DB_NOT_NULL_VIOLATION`, 9102 `DB_CHECK_VIOLATION` (HTTP 400), 9103 `DB_UNIQUE_VIOLATION`, 9104 `DB_FOREIGN_KEY_VIOLATION` (HTTP 409) |
@@ -243,6 +248,7 @@ Entity **không** extends `BaseEntity` (tự khai báo id nanoid16): `Wishlist` 
 | `1792169276231-VndBaseCurrency` | Tiền gốc sang VND: `products.price/original_price`, `order_items.price`, `orders.subtotal/shipping_fee/total` từ decimal(10,2) sang bigint (làm tròn, giá tối thiểu 1, **không nhân tỷ giá**); `orders.exchange_rate` numeric(12,2) NOT NULL (`CK_orders_exchange_rate > 0`, điền tỷ giá seed cho đơn cũ); mở rộng `CK_site_configs_type` thêm `CURRENCY`, seed dòng `EXCHANGE_RATE` (tỷ giá cố định 25000, không đọc biến môi trường); đổi khoá `SHIPPING_CONFIG` thành `priceVnd`/`freeShippingThresholdVnd`; idempotent, `down` trả kiểu về decimal(10,2) (lỗi nếu giá trị VND quá 99.999.999) |
 | `1792233304878-SetAllProductPricesTo2000Vnd` | Migration dữ liệu: đặt `products.price` = 2000 (VND) cho mọi sản phẩm, `products.original_price` = 2000 cho dòng đang có giá gốc (giữ `NULL` nếu không có); không đụng đơn, giỏ, `order_items`; idempotent; **không hoàn tác được** (giá cũ không được lưu, `down` không làm gì) |
 | `1797590813905-AddUserTokenVersion` | `users.token_version` integer NOT NULL default 0 + `CK_users_token_version` (>= 0) cho đăng xuất thu hồi token (spec auth/0004); chỉ thêm cột (DEFAULT hằng số, bản cũ bỏ qua cột nên deploy cuốn chiếu an toàn); idempotent, `down` bỏ constraint rồi bỏ cột |
+| `1798701630685-AddAdminTwoFactorAndAuditLogs` | Bảng `admin_login_challenges` (FK users CASCADE, CHECK số lần sai/gửi lại) và `audit_logs` (CHECK `action`, không FK) cho 2FA admin và nhật ký (spec auth/0005); chỉ thêm bảng, idempotent |
 | `1791968077807-AddReviewImagesAndProductRating` | `media_files.purpose` (`LIBRARY`/`REVIEW`, CHECK) + `uploaded_by` (FK users SET NULL, index); `reviews.images` (jsonb, CHECK mảng ≤ 5 phần tử); `products.rating_average`/`rating_count` (CHECK, index) điền lại từ đánh giá `PUBLISHED`; idempotent, `down` từ chối nếu đã có ảnh đánh giá |
 
 ### 4.10 Biến môi trường (chỉ tên)
@@ -258,10 +264,11 @@ Entity **không** extends `BaseEntity` (tự khai báo id nanoid16): `Wishlist` 
 | `POSTGRES_HOST/PORT/USERNAME/PASSWORD/DATABASE` | `core.module.ts`, `data-source.ts` |
 | `JWT_SECRET`, `JWT_EXPIRES_IN`, `JWT_REFRESH_EXPIRES_IN` | module auth |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | module auth |
+| `RESEND_API_KEY`, `SYSTEM_MAIL` | module mail |
 | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_STORAGE_BUCKET` | module media |
 | `SEPAY_RECEIVING_BANK_CODE`, `SEPAY_RECEIVING_BANK_NAME`, `SEPAY_RECEIVING_ACCOUNT`, `SEPAY_RECEIVING_ACCOUNT_NAME`, `SEPAY_WEBHOOK_SECRET`, `PAYMENT_TRANSFER_PREFIX` | module payment |
 
-**Kiểm tra khi khởi động** (`src/core/env.validation.ts`, `validateEnvForConfigModule` truyền vào `ConfigModule.forRoot({ validate })`, chạy ngay khi module được nạp; spec common/0009). Mọi môi trường: `PORT`, `POSTGRES_PORT` nếu có phải là số nguyên 1–65535; `RATE_LIMIT_*` số nguyên dương; `TRUST_PROXY` số nguyên không âm; `REDIS_URL` nếu có phải là URL `redis://` hoặc `rediss://`. Chỉ khi `NODE_ENV=production`: bắt buộc `JWT_SECRET` (≥ 32 ký tự và khác `DEFAULT_JWT_SECRET`, hằng số nay ở `common/constants/security.constant.ts`), `POSTGRES_HOST/USERNAME/PASSWORD/DATABASE`, `GOOGLE_CLIENT_ID`, `SEPAY_WEBHOOK_SECRET`, `SEPAY_RECEIVING_ACCOUNT`, và `CORS_ORIGINS` (mọi origin là URL http(s)). Sai thì app không khởi động (tiến trình thoát với lỗi), thông báo liệt kê mọi lỗi theo tên biến và lý do, không in giá trị. `SUPABASE_*`, `GOOGLE_CLIENT_SECRET`, `PAYMENT_TRANSFER_PREFIX`, `SEPAY_RECEIVING_BANK_*` không bắt buộc (tính năng tự trả 503 khi thiếu). Hàm chỉ trả phần cấu hình đến từ file `.env`: `ConfigService` ưu tiên bản đã validate hơn `process.env`, trả cả `process.env` sẽ đóng băng mọi biến lúc nạp. `render.yaml` không khai báo biến nào nên chúng nằm ở dashboard của dịch vụ: kiểm đủ trước khi deploy.
+**Kiểm tra khi khởi động** (`src/core/env.validation.ts`, `validateEnvForConfigModule` truyền vào `ConfigModule.forRoot({ validate })`, chạy ngay khi module được nạp; spec common/0009). Mọi môi trường: `PORT`, `POSTGRES_PORT` nếu có phải là số nguyên 1–65535; `RATE_LIMIT_*` số nguyên dương; `TRUST_PROXY` số nguyên không âm; `REDIS_URL` nếu có phải là URL `redis://` hoặc `rediss://`. Chỉ khi `NODE_ENV=production`: bắt buộc `JWT_SECRET` (≥ 32 ký tự và khác `DEFAULT_JWT_SECRET`, hằng số nay ở `common/constants/security.constant.ts`), `POSTGRES_HOST/USERNAME/PASSWORD/DATABASE`, `GOOGLE_CLIENT_ID`, `SEPAY_WEBHOOK_SECRET`, `SEPAY_RECEIVING_ACCOUNT`, `RESEND_API_KEY`, `SYSTEM_MAIL`, và `CORS_ORIGINS` (mọi origin là URL http(s)). Sai thì app không khởi động (tiến trình thoát với lỗi), thông báo liệt kê mọi lỗi theo tên biến và lý do, không in giá trị. `SUPABASE_*`, `GOOGLE_CLIENT_SECRET`, `PAYMENT_TRANSFER_PREFIX`, `SEPAY_RECEIVING_BANK_*` không bắt buộc (tính năng tự trả 503 khi thiếu). Hàm chỉ trả phần cấu hình đến từ file `.env`: `ConfigService` ưu tiên bản đã validate hơn `process.env`, trả cả `process.env` sẽ đóng băng mọi biến lúc nạp. `render.yaml` không khai báo biến nào nên chúng nằm ở dashboard của dịch vụ: kiểm đủ trước khi deploy.
 
 ### 4.11 Lệnh
 
@@ -323,9 +330,9 @@ Hook cục bộ (husky, cài bởi `prepare`): `pre-commit` chạy `lint-staged`
   - Cấu hình: file `.env.test` ở root chỉ chứa kết nối Postgres test (`POSTGRES_*`; thiếu khoá thì dùng mặc định trong `test/support/test-env.ts`); `docker-compose.test.yml` và jest cùng đọc. Secret giả của JWT/SePay và `GOOGLE_CLIENT_ID` giả là hằng số trong `test-env.ts`, `SUPABASE_*` và `GOOGLE_CLIENT_SECRET` luôn rỗng. Giá trị gán thẳng vào `process.env`, thắng `.env` của app. Khoá lạ trong file làm global-setup dừng với thông báo lỗi.
   - Chốt chặn: `POSTGRES_DATABASE` phải kết thúc `_test` (`assertTestDatabase`), nếu không dừng ngay.
   - Công cụ dùng chung ở `test/support/`: `createTestApp`, `createBuilders` (user, admin, product, cart, address), `bearer`, `sepayWebhook`, `truncateAll`.
-  - Hermetic: `test-env.ts` đặt rỗng `SUPABASE_*`, `GOOGLE_CLIENT_SECRET` (kể cả khi `.env` có khoá thật) và `test/support/env.ts` thay `fetch` toàn cục bằng hàm ném lỗi; test cần giả dịch vụ ngoài dùng `jest.spyOn(globalThis, 'fetch')`.
-  - `test/support/routes.ts` (`discoverRoutes`) tự phát hiện route, `@Public()` và `@Permissions` từ metadata của Nest; `test/flows/access/route-table.flow.ts` giữ snapshot bảng route–quyền và các bất biến (route cần đăng nhập có quyền, route `/api/admin` không public và không dùng quyền mặc định, mã quyền hợp lệ).
-  - `test/flows/access/access-matrix.flow.ts`: ma trận xác thực và phân quyền cho mọi route đã phát hiện (token thiếu/hỏng/hết hạn/refresh/user không tồn tại/disabled → 401; thiếu quyền → 403 mã 9001; đúng một quyền, admin → qua guard; user mặc định trên `/api/admin/**` → 403). Chỉ kiểm guard nên chấp nhận mọi status khác của route được vào (input rỗng); sau mỗi lần thăm dò `POST /api/auth/logout` ma trận đặt lại `users.token_version = 0` vì logout thật sự thu hồi token dùng chung giữa các ca. `bearer()` có tuỳ chọn `tv` để dựng token theo thế hệ.
+  - Hermetic: `test-env.ts` đặt rỗng `SUPABASE_*`, `GOOGLE_CLIENT_SECRET`, `RESEND_API_KEY`, `SYSTEM_MAIL` (kể cả khi `.env` có khoá thật) và `test/support/env.ts` thay `fetch` toàn cục bằng hàm ném lỗi; test cần giả dịch vụ ngoài dùng `jest.spyOn(globalThis, 'fetch')`.
+  - `test/support/routes.ts` (`discoverRoutes`) tự phát hiện route, `@Public()` và `@Permissions` từ metadata của Nest; `test/flows/access/route-table.flow.ts` giữ snapshot bảng route–quyền và các bất biến (route cần đăng nhập có quyền, route `/api/admin` không public và không dùng quyền mặc định, đều `@AdminOnly`, mã quyền hợp lệ).
+  - `test/flows/access/access-matrix.flow.ts`: ma trận xác thực và phân quyền cho mọi route đã phát hiện (token thiếu/hỏng/hết hạn/refresh/user không tồn tại/disabled → 401; thiếu quyền → 403 mã 9001; đúng một quyền (route không `@AdminOnly`), admin → qua guard; trên `/api/admin/**` user mặc định và user đủ mọi quyền → 403, token admin không có `mfa` → 401). Chỉ kiểm guard nên chấp nhận mọi status khác của route được vào (input rỗng); sau mỗi lần thăm dò `POST /api/auth/logout` ma trận đặt lại `users.token_version = 0` vì logout thật sự thu hồi token dùng chung giữa các ca. `bearer()` có tuỳ chọn `tv` để dựng token theo thế hệ.
   - `createTestApp` dọn DB đầu mỗi file flow và `app.listen(0, '127.0.0.1')` một lần; mỗi request có timeout 10s trong ma trận.
   - Độ phủ endpoint: `createTestApp` gắn middleware ghi `{route, status}` của request thật (bỏ qua header `x-test-probe` của ma trận) vào `test/.coverage/` (gitignore); `test/support/coverage-report.ts` chạy sau jest trong `yarn test:flows`, in số route có ca thành công / ca lỗi và áp ratchet với `test/coverage-baseline.json` (route mới thiếu ca → lỗi; mục đã đủ ca còn trong baseline → lỗi; baseline chỉ co lại).
   - Hiện có: `test/flows/order-payment/` (đặt hàng – thanh toán, huỷ – hoàn tiền, mã lỗi và trạng thái đơn hàng, request song song, hợp đồng khoá dòng), `test/flows/cart/`, `test/flows/address/` (mã lỗi), `test/flows/access/` (bảng quyền, hermetic, ma trận auth/quyền). Bảng luồng nào có test nào: `test/README.md`. Thiết kế: `docs/specs/testing/0001-flow-test-infrastructure.md`.

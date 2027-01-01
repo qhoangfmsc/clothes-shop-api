@@ -8,4 +8,6 @@ export interface JwtPayload {
   type: JwtTokenType;
   /** Thế hệ token (`users.token_version` lúc ký); token cũ chưa có claim này coi như 0 */
   tv?: number;
+  /** Phiên đã nhập đúng mã 2FA (chỉ có ở token của admin) */
+  mfa?: true;
 }

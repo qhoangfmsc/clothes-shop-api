@@ -1,3 +1,4 @@
+import { AdminOnly } from '@common/decorator/admin-only.decorator';
 import { Permissions } from '@common/decorator/permissions.decorator';
 import { Permission } from '@common/permissions/permissions.constant';
 import { Body, Controller, Delete, Get, Param, Put } from '@nestjs/common';
@@ -7,6 +8,7 @@ import { SiteConfigService } from './site-config.service';
 
 @ApiTags('Admin — Site Config')
 @Controller('api/admin/site-config')
+@AdminOnly()
 @ApiBearerAuth()
 export class AdminSiteConfigController {
   constructor(private readonly siteConfigService: SiteConfigService) {}

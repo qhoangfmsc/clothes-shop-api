@@ -1,3 +1,4 @@
+import { AdminOnly } from '@common/decorator/admin-only.decorator';
 import { CurrentUser } from '@common/decorator/current-user.decorator';
 import { Permissions } from '@common/decorator/permissions.decorator';
 import { Permission } from '@common/permissions/permissions.constant';
@@ -13,6 +14,7 @@ import { ReturnProcessingQueryService } from './return-processing-query.service'
 
 @ApiTags('Admin — Returns')
 @Controller('api/admin/returns')
+@AdminOnly()
 @ApiBearerAuth()
 export class AdminReturnController {
   constructor(

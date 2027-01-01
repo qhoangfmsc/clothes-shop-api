@@ -7,12 +7,16 @@ import { Body, Controller, Get, HttpCode, HttpStatus, Post } from '@nestjs/commo
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { User } from '../user/user.entity';
 import { AuthService } from './auth.service';
-import { GoogleLoginDto, RefreshTokenDto } from './dtos/auth.dto';
+import { GoogleLoginDto, RefreshTokenDto, ResendCodeDto, VerifyCodeDto } from './dtos/auth.dto';
+import { TwoFactorService } from './two-factor.service';
 
 @ApiTags('Auth')
 @Controller('api/auth')
 export class AuthController {
-  constructor(private readonly authService: AuthService) {}
+  constructor(
+    private readonly authService: AuthService,
+    private readonly twoFactorService: TwoFactorService,
+  ) {}
 
   @Public()
   @RateLimit('auth')
@@ -20,6 +24,24 @@ export class AuthController {
   @ApiOperation({ summary: 'Login with Google ID token' })
   async googleLogin(@Body() dto: GoogleLoginDto) {
     return this.authService.googleLogin(dto.idToken);
+  }
+
+  @Public()
+  @RateLimit('auth')
+  @Post('2fa/verify')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Admin: nhập mã 6 số gửi qua email để nhận token' })
+  async verifyCode(@Body() dto: VerifyCodeDto) {
+    return this.twoFactorService.verify(dto.challengeId, dto.code);
+  }
+
+  @Public()
+  @RateLimit('auth')
+  @Post('2fa/resend')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Admin: gửi lại mã đăng nhập' })
+  async resendCode(@Body() dto: ResendCodeDto) {
+    return this.twoFactorService.resend(dto.challengeId);
   }
 
   @Get('me')

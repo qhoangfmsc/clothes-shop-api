@@ -159,15 +159,17 @@ describe('Access matrix: authentication and permissions on every route', () => {
   it(
     'lets a user through when they hold any one of the permissions the route accepts',
     async () => {
-      const failures = await sweep(protectedRoutes(), async (route) =>
-        Promise.all(
-          route.permissions.map(async (code) => ({
-            label: `only permission ${code}`,
-            headers: bearer(t, await userWith([code])),
-            ok: passedGuards,
-            expected: 'not stopped by a guard',
-          })),
-        ),
+      const failures = await sweep(
+        protectedRoutes().filter((route) => !route.adminOnly),
+        async (route) =>
+          Promise.all(
+            route.permissions.map(async (code) => ({
+              label: `only permission ${code}`,
+              headers: bearer(t, await userWith([code])),
+              ok: passedGuards,
+              expected: 'not stopped by a guard',
+            })),
+          ),
       );
       expect(failures).toEqual([]);
     },
@@ -187,14 +189,18 @@ describe('Access matrix: authentication and permissions on every route', () => {
   );
 
   it(
-    'keeps every /api/admin route out of reach of a default (newly registered) user',
+    'keeps every /api/admin route for admins who passed 2FA only',
     async () => {
       const defaultUser = await userWith(DEFAULT_USER_PERMISSIONS);
+      const staff = await userWith(ALL_PERMISSIONS);
+      const admin = await b.admin();
       const adminRoutes = protectedRoutes().filter((route) => route.path.startsWith('/api/admin'));
       expect(adminRoutes.length).toBeGreaterThan(0);
 
       const failures = await sweep(adminRoutes, (): Case[] => [
         { label: 'default user permissions', headers: bearer(t, defaultUser), ok: isPermissionDenied, expected: '403 / 9001' },
+        { label: 'user holding every permission', headers: bearer(t, staff), ok: isPermissionDenied, expected: '403 / 9001' },
+        { label: 'admin token without 2FA', headers: bearer(t, admin, { mfa: false }), ok: isAuthRejected, expected: '401' },
       ]);
       expect(failures).toEqual([]);
     },

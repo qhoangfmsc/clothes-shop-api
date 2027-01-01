@@ -1,3 +1,4 @@
+import { findLocked } from '@common/base/lock.util';
 import { getPaging, paginated } from '@common/base/pagination.util';
 import { parseSort } from '@common/base/sort.util';
 import { throwAppError } from '@common/exceptions/app.exception';
@@ -5,15 +6,18 @@ import { EUserErrorCode } from '@common/exceptions/error-codes';
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { FindOptionsOrder, FindOptionsWhere, ILike, Repository } from 'typeorm';
+import { AuditService } from '../audit/audit.service';
 import { AdminUserQueryDto } from './dtos/admin-user-query.dto';
 import { UpdateUserDto } from './dtos/user.dto';
 import { User } from './user.entity';
+import { userChangeEntries } from './user-audit.util';
 
 @Injectable()
 export class UserService {
   constructor(
     @InjectRepository(User)
     private readonly userRepo: Repository<User>,
+    private readonly auditService: AuditService,
   ) {}
 
   async findAll(query: AdminUserQueryDto) {
@@ -92,26 +96,30 @@ export class UserService {
   }
 
   async update(id: string, dto: UpdateUserDto, currentUserId?: string) {
-    const user = await this.userRepo.findOne({ where: { id } });
-    if (!user) {
-      throwAppError(EUserErrorCode.USER_NOT_FOUND, undefined, HttpStatus.NOT_FOUND);
-    }
-
-    // Không cho admin tự sửa role hoặc disable chính mình
-    if (currentUserId && id === currentUserId) {
-      if (dto.role !== undefined || dto.status !== undefined) {
-        throwAppError(EUserErrorCode.USER_CANNOT_MODIFY_SELF);
+    const saved = await this.userRepo.manager.transaction(async (manager) => {
+      // Khoá để giá trị "trước" ghi vào nhật ký đúng là giá trị bị thay
+      const user = await findLocked(manager, User, { id });
+      if (!user) {
+        throwAppError(EUserErrorCode.USER_NOT_FOUND, undefined, HttpStatus.NOT_FOUND);
       }
-    }
 
-    const patch: Partial<Pick<User, 'role' | 'status' | 'permissions'>> = {};
-    if (dto.role !== undefined) patch.role = dto.role;
-    if (dto.status !== undefined) patch.status = dto.status;
-    if (dto.permissions !== undefined) patch.permissions = dto.permissions;
+      // Không cho admin tự sửa role hoặc disable chính mình
+      if (currentUserId && id === currentUserId) {
+        if (dto.role !== undefined || dto.status !== undefined) {
+          throwAppError(EUserErrorCode.USER_CANNOT_MODIFY_SELF);
+        }
+      }
 
-    // Ghi từng cột (không `save` cả entity) để không ghi đè `token_version` nếu logout xen vào giữa (spec auth/0004)
-    if (Object.keys(patch).length > 0) await this.userRepo.update(id, patch);
-    const saved = (await this.userRepo.findOne({ where: { id } })) ?? Object.assign(user, patch);
+      const patch: Partial<Pick<User, 'role' | 'status' | 'permissions'>> = {};
+      if (dto.role !== undefined) patch.role = dto.role;
+      if (dto.status !== undefined) patch.status = dto.status;
+      if (dto.permissions !== undefined) patch.permissions = dto.permissions;
+
+      // Ghi từng cột (không `save` cả entity) để không ghi đè `token_version` nếu logout xen vào giữa (spec auth/0004)
+      if (Object.keys(patch).length > 0) await manager.update(User, id, patch);
+      for (const entry of userChangeEntries(user, patch)) await this.auditService.record(entry, manager);
+      return (await manager.findOne(User, { where: { id } })) ?? Object.assign(user, patch);
+    });
 
     return {
       data: {

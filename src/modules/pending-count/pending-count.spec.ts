@@ -1,4 +1,3 @@
-import { Permission } from '@common/permissions/permissions.constant';
 import { ValidationPipe } from '@nestjs/common';
 import { AdminOrderQueryDto } from '../order/query/dtos/admin-order-query.dto';
 import { ORDER_NEEDS_ACTION_SQL } from '../order/query/order-needs-action.util';
@@ -33,92 +32,26 @@ function fakeQb(count = 7) {
   return qb;
 }
 
-describe('PendingCountService — permissions decide which keys exist and which COUNTs run', () => {
-  const make = () => {
-    const orderService: any = { countNeedsAction: jest.fn(async () => 3) };
-    const paymentService: any = { countNeedsReview: jest.fn(async () => 2) };
-    const refundService: any = { countRequested: jest.fn(async () => 1) };
-    const returnService: any = { countRequested: jest.fn(async () => 4) };
-    const reviewService: any = { countAwaitingReply: jest.fn(async () => 6) };
-    return {
-      service: new PendingCountService(orderService, paymentService, refundService, returnService, reviewService),
-      orderService,
-      paymentService,
-      refundService,
-      returnService,
-      reviewService,
-    };
-  };
-  const user = (permissions: number[], role = 'user') => ({ role, permissions });
-
-  it('an admin gets all five numbers', async () => {
-    const { service } = make();
-    expect(await service.get(user([], 'admin'))).toEqual({ data: { orders: 3, payments: 2, refunds: 1, returns: 4, reviews: 6 } });
-  });
-
-  it('a user with every view permission gets all five numbers', async () => {
-    const { service } = make();
-    const all = [Permission.ORDER_ADMIN_VIEW, Permission.PAYMENT_ADMIN_VIEW, Permission.RETURN_ADMIN_VIEW, Permission.REVIEW_ADMIN_VIEW];
-    expect((await service.get(user(all))).data).toEqual({ orders: 3, payments: 2, refunds: 1, returns: 4, reviews: 6 });
-  });
-
-  it('only RETURN_ADMIN_VIEW → only `returns`; the other COUNTs are never run', async () => {
-    const h = make();
-    expect(await h.service.get(user([Permission.RETURN_ADMIN_VIEW]))).toEqual({ data: { returns: 4 } });
-    expect(h.orderService.countNeedsAction).not.toHaveBeenCalled();
-    expect(h.paymentService.countNeedsReview).not.toHaveBeenCalled();
-    expect(h.refundService.countRequested).not.toHaveBeenCalled();
-    expect(h.reviewService.countAwaitingReply).not.toHaveBeenCalled();
-  });
-
-  it('only REVIEW_ADMIN_VIEW → only `reviews`', async () => {
-    const h = make();
-    expect(await h.service.get(user([Permission.REVIEW_ADMIN_VIEW]))).toEqual({ data: { reviews: 6 } });
-    expect(h.orderService.countNeedsAction).not.toHaveBeenCalled();
-    expect(h.returnService.countRequested).not.toHaveBeenCalled();
-  });
-
-  it('PAYMENT_ADMIN_VIEW → `payments` and `refunds`', async () => {
-    const h = make();
-    expect((await h.service.get(user([Permission.PAYMENT_ADMIN_VIEW]))).data).toEqual({ payments: 2, refunds: 1 });
-    expect(h.returnService.countRequested).not.toHaveBeenCalled();
-  });
-
-  it('ORDER_ADMIN_VIEW → only `orders`', async () => {
-    expect((await make().service.get(user([Permission.ORDER_ADMIN_VIEW]))).data).toEqual({ orders: 3 });
-  });
-
-  it('a zero count is returned as 0, but a missing permission is a missing key', async () => {
-    const h = make();
-    h.returnService.countRequested.mockResolvedValue(0);
-    const { data } = await h.service.get(user([Permission.RETURN_ADMIN_VIEW]));
-    expect(data).toEqual({ returns: 0 });
-    expect('orders' in data).toBe(false);
-  });
-
-  it('no relevant permission → no keys, no queries; unrelated permissions do not count', async () => {
-    const h = make();
-    expect(await h.service.get(user([Permission.CART_VIEW]))).toEqual({ data: {} });
-    expect(await h.service.get({ role: 'user', permissions: undefined as any })).toEqual({ data: {} });
-    expect(h.orderService.countNeedsAction).not.toHaveBeenCalled();
-  });
-
-  it('runs the allowed COUNTs in parallel (all started before any finishes)', async () => {
-    const h = make();
+describe('PendingCountService', () => {
+  it('starts all five COUNTs in parallel and returns every key, zero included', async () => {
     const started: string[] = [];
     const slow = (name: string, value: number) =>
       jest.fn(() => {
         started.push(name);
         return new Promise<number>((resolve) => setTimeout(() => resolve(value), 20));
       });
-    h.orderService.countNeedsAction = slow('orders', 1);
-    h.paymentService.countNeedsReview = slow('payments', 2);
-    h.refundService.countRequested = slow('refunds', 3);
-    h.returnService.countRequested = slow('returns', 4);
-    h.reviewService.countAwaitingReply = slow('reviews', 5);
-    const run = h.service.get(user([], 'admin'));
+    const service = new PendingCountService(
+      { countNeedsAction: slow('orders', 1) } as any,
+      { countNeedsReview: slow('payments', 2) } as any,
+      { countRequested: slow('refunds', 3) } as any,
+      { countRequested: slow('returns', 0) } as any,
+      { countAwaitingReply: slow('reviews', 5) } as any,
+    );
+
+    const run = service.get();
+
     expect(started).toEqual(['orders', 'payments', 'refunds', 'returns', 'reviews']);
-    expect((await run).data).toEqual({ orders: 1, payments: 2, refunds: 3, returns: 4, reviews: 5 });
+    expect(await run).toEqual({ data: { orders: 1, payments: 2, refunds: 3, returns: 0, reviews: 5 } });
   });
 });
 

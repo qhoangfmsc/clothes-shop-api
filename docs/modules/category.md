@@ -1,6 +1,6 @@
 # category (`src/modules/category`)
 
-> Cập nhật lần cuối: 2026-10-24
+> Cập nhật lần cuối: 2026-12-31
 
 ## 1. Tổng quan
 
@@ -25,7 +25,7 @@ Module danh mục: quản lý `Category` và các `SubCategory` con, có thứ h
 | Submodule | Controller | Route prefix | Truy cập | Chức năng |
 |---|---|---|---|---|
 | Public | `category.controller.ts` | `/api/categories` | `@Public()` | List có search/sort/phân trang hoặc tra 1 category theo `slug` |
-| Admin | `admin-category.controller.ts` | `/api/admin/categories` | JWT + permission | List, tạo (kèm subcategory), reorder, sửa, xoá |
+| Admin | `admin-category.controller.ts` | `/api/admin/categories` | JWT, chỉ `role=admin` | List, tạo (kèm subcategory), reorder, sửa, xoá |
 
 ## 4. Chi tiết
 

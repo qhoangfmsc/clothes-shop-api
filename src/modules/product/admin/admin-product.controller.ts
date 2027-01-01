@@ -1,3 +1,4 @@
+import { AdminOnly } from '@common/decorator/admin-only.decorator';
 import { Permissions } from '@common/decorator/permissions.decorator';
 import { Permission } from '@common/permissions/permissions.constant';
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
@@ -9,6 +10,7 @@ import { ProductAdminQueryService } from './product-admin-query.service';
 
 @ApiTags('Admin — Products')
 @Controller('api/admin/products')
+@AdminOnly()
 @ApiBearerAuth()
 export class AdminProductController {
   constructor(

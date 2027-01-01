@@ -116,21 +116,21 @@ describe('Flow: auth', () => {
     });
 
     it('updates name, picture and provider id on a later login but keeps role, permissions and status', async () => {
-      const admin = await b.admin({ email: 'boss@flow.test', name: 'Cũ', image: 'old.jpg', providerId: 'old-sub' });
+      const existing = await b.user({ permissions: [], email: 'boss@flow.test', name: 'Cũ', image: 'old.jpg', providerId: 'old-sub' });
       idTokenIs(googlePayload({ email: 'boss@flow.test', name: 'Tên mới', picture: 'new.jpg', sub: 'new-sub' }));
 
       const res = await login(ID_TOKEN).expect(201);
 
       expect(res.body.user).toMatchObject({
-        id: admin.id,
+        id: existing.id,
         name: 'Tên mới',
         image: 'new.jpg',
-        role: 'admin',
+        role: 'user',
         permissions: [],
         status: 'active',
       });
       expect(await rows('SELECT name, image, provider_id, role FROM users')).toEqual([
-        { name: 'Tên mới', image: 'new.jpg', provider_id: 'new-sub', role: 'admin' },
+        { name: 'Tên mới', image: 'new.jpg', provider_id: 'new-sub', role: 'user' },
       ]);
       expect(await rows('SELECT 1 FROM users')).toHaveLength(1);
     });

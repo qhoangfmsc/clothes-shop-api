@@ -10,6 +10,9 @@ Cấu trúc: `docs/specs/<module>/NNNN-slug.md` (số tăng dần theo từng mo
 
 | Module | Spec | Trạng thái | Nội dung |
 |---|---|---|---|
+| mail | [0001 — Gửi mail qua Resend](mail/0001-resend-provider.md) | Implemented | Thay Gmail API; `RESEND_API_KEY`, `SYSTEM_MAIL` |
+| auth | [0006 — Thư mã đăng nhập theo nhận diện DOOVAN](auth/0006-branded-login-code-mail.md) | Implemented | HTML + logo, `DOOVAN <SYSTEM_MAIL>` |
+| auth | [0005 — Xác thực 2 bước qua email cho admin và nhật ký](auth/0005-admin-2fa-and-audit-log.md) | Implemented | Mã 6 số qua email, bảng `audit_logs`, `/api/admin/*` bắt buộc role admin |
 | common | [0001 — Xoá code chết ở `common/`](common/0001-remove-dead-code.md) | Implemented | Bỏ BaseValidate, helper, transform, baseType, base.interface; giữ ApiEndpoint |
 | common | [0002 — Test kiến trúc, allowlist chỉ co lại](common/0002-architecture-guard-tests.md) | Implemented | Hướng phụ thuộc, vòng module, export thừa, exception thô, kích thước service |
 | payment | [0001 — Kế hoạch flow test cho module payment](payment/0001-flow-test-plan.md) | Implemented | Phủ ca thành công và ca lỗi cho 12 route payment theo batch |

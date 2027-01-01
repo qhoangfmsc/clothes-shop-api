@@ -162,6 +162,19 @@ export enum EAuthErrorCode {
   AUTH_GOOGLE_TOKEN_INVALID = 2210,
   AUTH_GOOGLE_EXCHANGE_FAILED = 2211,
   AUTH_GOOGLE_VERIFY_FAILED = 2212,
+  AUTH_MFA_CODE_INVALID = 2220,
+  AUTH_MFA_CHALLENGE_INVALID = 2221,
+  AUTH_MFA_LOCKED = 2222,
+  AUTH_MFA_RESEND_LIMIT = 2223,
+  AUTH_MFA_RESEND_TOO_SOON = 2224,
+  AUTH_MFA_TOO_MANY_REQUESTS = 2225,
+}
+
+// ============================================
+// MAIL MODULE ERRORS (23xx)
+// ============================================
+export enum EMailErrorCode {
+  MAIL_SEND_FAILED = 2301,
 }
 
 // ============================================
@@ -278,4 +291,11 @@ export const ErrorMessages: Record<number, string> = {
   [EAuthErrorCode.AUTH_GOOGLE_TOKEN_INVALID]: 'Invalid Google token',
   [EAuthErrorCode.AUTH_GOOGLE_EXCHANGE_FAILED]: 'Failed to exchange authorization code',
   [EAuthErrorCode.AUTH_GOOGLE_VERIFY_FAILED]: 'Failed to verify Google access token',
+  [EAuthErrorCode.AUTH_MFA_CODE_INVALID]: 'Invalid verification code',
+  [EAuthErrorCode.AUTH_MFA_CHALLENGE_INVALID]: 'This login session has expired, please sign in again',
+  [EAuthErrorCode.AUTH_MFA_LOCKED]: 'Too many wrong codes, please sign in again',
+  [EAuthErrorCode.AUTH_MFA_RESEND_LIMIT]: 'No more codes can be sent for this login, please sign in again',
+  [EAuthErrorCode.AUTH_MFA_RESEND_TOO_SOON]: 'Please wait a minute before asking for a new code',
+  [EAuthErrorCode.AUTH_MFA_TOO_MANY_REQUESTS]: 'Too many verification codes requested, please try again later',
+  [EMailErrorCode.MAIL_SEND_FAILED]: 'Could not send the email, please try again later',
 };

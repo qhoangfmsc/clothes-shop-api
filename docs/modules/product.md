@@ -1,6 +1,6 @@
 # product (`src/modules/product`)
 
-> Cập nhật lần cuối: 2026-10-25
+> Cập nhật lần cuối: 2026-12-31
 
 ## 1. Tổng quan
 
@@ -11,7 +11,7 @@ Module sản phẩm: API công khai để duyệt/tìm/xem chi tiết sản ph�
 | Thư mục | `src/modules/product` |
 | Route prefix | `/api/products` (public), `/api/admin/products` (admin) |
 | Bảng DB | `products` |
-| Module phụ thuộc | `category` (entity `Category`, `SubCategory`); `currency` (`CurrencyService.getVndPerUsd` — USD của giá, xem [currency](currency.md)) |
+| Module phụ thuộc | `category` (entity `Category`, `SubCategory`); `currency` (`CurrencyService.getVndPerUsd` — USD của giá, xem [currency](currency.md)); `audit` (`AuditService`) |
 | Export | `ProductCatalogQueryService` |
 
 ## 2. Mục đích & nghiệp vụ phục vụ
@@ -28,7 +28,7 @@ Mỗi nhóm chức năng là một thư mục (cell, quy ước `docs/specs/comm
 | Cell | Thư mục | Controller | Route prefix | Truy cập | Chức năng |
 |---|---|---|---|---|---|
 | Danh mục công khai | `catalog/` | `product-catalog.controller.ts` | `/api/products` | `@Public()` | List có filter/sort/phân trang, autocomplete, chi tiết + related |
-| Quản trị | `admin/` | `admin-product.controller.ts` | `/api/admin/products` | JWT + permission | List (kể cả `disabled`), tạo, sửa, xoá |
+| Quản trị | `admin/` | `admin-product.controller.ts` | `/api/admin/products` | JWT, chỉ `role=admin` | List (kể cả `disabled`), tạo, sửa, xoá |
 | Dùng chung | `shared/` | — | — | — | Entity `Product`, `shared/product.presenter.ts`, `shared/product-rating.util.ts` |
 
 ## 4. Chi tiết
@@ -168,6 +168,8 @@ Tham chiếu tới `products`: `reviews`, `wishlists`, `cart_items`, `collection
 **List admin**: dùng `findAndCount` với `where` dạng mảng OR cho search (mỗi nhánh kèm filter status/badge/category/`minRating`); sort theo `ratingAverage` dùng `nulls: 'LAST'`, thứ tự phụ `id` ASC.
 
 **Điểm đánh giá**: `ratingAverage`/`ratingCount` do [review](review.md) tính lại (số liệu từ các đánh giá `PUBLISHED`) rồi ghi qua `setProductRating` (`shared/product-rating.util.ts`, module product sở hữu hai cột) trong mỗi thao tác đánh giá (tạo, sửa sao, ẩn, hiện lại) và điền lại cho dữ liệu cũ bởi migration `AddReviewImagesAndProductRating`; module này chỉ đọc, sort và lọc theo chúng.
+
+Tạo sản phẩm, hoặc sửa làm đổi `price`/`originalPrice`, ghi `PRODUCT_PRICE_CHANGED` (giá cũ, mới) trong cùng transaction với việc lưu ([audit](audit.md)). Xoá sản phẩm không ghi nhật ký.
 
 ### 4.5 Error code
 

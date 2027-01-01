@@ -1,6 +1,6 @@
 # payment (`src/modules/payment`)
 
-> Cập nhật lần cuối: 2026-10-25
+> Cập nhật lần cuối: 2026-12-31
 
 ## 1. Tổng quan
 
@@ -27,9 +27,9 @@ Mỗi nhóm chức năng là một thư mục (cell, quy ước `docs/specs/comm
 
 | Cell | Thư mục | Controller | Route prefix | Truy cập | Chức năng |
 |---|---|---|---|---|---|
-| Phiên QR | `attempt/` | `payment-attempt.controller.ts`, `admin-payment-attempt.controller.ts` | `/api/payments`, `/api/admin/payments` | JWT + permission | Tạo/tái sử dụng phiên QR, xem trạng thái, tra cứu mã đã cấp, admin tạo mã mới, bộ đếm giờ hết hạn |
-| Giao dịch | `transaction/` | `admin-payment-transaction.controller.ts` | `/api/admin/payments` | JWT + permission | List giao dịch ngân hàng để đối soát, xác nhận thủ công đơn đã thanh toán, số đếm cho pending-count |
-| Toàn cảnh đơn | `order-payments/` | `admin-payment-overview.controller.ts` | `/api/admin/payments` | JWT + permission | Xem toàn cảnh thanh toán của một đơn (tóm tắt đơn, phiên, giao dịch) |
+| Phiên QR | `attempt/` | `payment-attempt.controller.ts`, `admin-payment-attempt.controller.ts` | `/api/payments`, `/api/admin/payments` | JWT + permission; route admin: chỉ `role=admin` | Tạo/tái sử dụng phiên QR, xem trạng thái, tra cứu mã đã cấp, admin tạo mã mới, bộ đếm giờ hết hạn |
+| Giao dịch | `transaction/` | `admin-payment-transaction.controller.ts` | `/api/admin/payments` | JWT, chỉ `role=admin` | List giao dịch ngân hàng để đối soát, xác nhận thủ công đơn đã thanh toán, số đếm cho pending-count |
+| Toàn cảnh đơn | `order-payments/` | `admin-payment-overview.controller.ts` | `/api/admin/payments` | JWT, chỉ `role=admin` | Xem toàn cảnh thanh toán của một đơn (tóm tắt đơn, phiên, giao dịch) |
 | SePay | `sepay/` | `sepay-webhook.controller.ts` | `/api/webhooks` | `@Public()` + chữ ký HMAC | Nhận webhook SePay (ẩn khỏi Swagger), parse payload, kiểm chữ ký |
 | Dùng chung | `shared/` | — | — | — | Entity `PaymentAttempt`, `PaymentTransaction`, hằng số, presenter, `PaymentConfigService`, `applyOrderPaid`, `assertOrderPayable`, trạng thái hiệu lực của phiên |
 

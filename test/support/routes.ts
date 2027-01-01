@@ -1,3 +1,4 @@
+import { ADMIN_ONLY_KEY } from '@common/decorator/admin-only.decorator';
 import { PERMISSIONS_KEY } from '@common/decorator/permissions.decorator';
 import { IS_PUBLIC_KEY } from '@common/decorator/public.decorator';
 import { Permission } from '@common/permissions/permissions.constant';
@@ -11,6 +12,8 @@ export interface RouteInfo {
   /** Dạng Express, vd `/api/orders/:orderId`, không có `/` cuối */
   path: string;
   isPublic: boolean;
+  /** Có `@AdminOnly()`: permission không thay được role admin */
+  adminOnly: boolean;
   /** Cần ít nhất một trong các quyền này; rỗng với route public */
   permissions: number[];
   /** `ControllerName.methodName` */
@@ -46,6 +49,7 @@ export function discoverRoutes(app: INestApplication): RouteInfo[] {
       if (method === undefined) continue;
 
       const isPublic = reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [handler, metatype]) === true;
+      const adminOnly = reflector.getAllAndOverride<boolean>(ADMIN_ONLY_KEY, [handler, metatype]) === true;
       const permissions = reflector.getAllAndOverride<number[]>(PERMISSIONS_KEY, [handler, metatype]) ?? [];
       const handlerPaths = Reflect.getMetadata(PATH_METADATA, handler) as string | string[] | undefined;
 
@@ -55,6 +59,7 @@ export function discoverRoutes(app: INestApplication): RouteInfo[] {
             method: RequestMethod[method],
             path: normalizePath(base, sub),
             isPublic,
+            adminOnly,
             permissions: [...permissions],
             handler: `${metatype.name}.${name}`,
           });
@@ -78,7 +83,9 @@ export const permissionLabel = (code: number): string => `${(Permission as unkno
 export function formatRouteTable(routes: RouteInfo[]): string {
   return routes
     .map((route) => {
-      const access = route.isPublic ? 'PUBLIC' : `AUTH   ${route.permissions.map(permissionLabel).join(' | ') || '(none)'}`;
+      const access = route.isPublic
+        ? 'PUBLIC'
+        : `${route.adminOnly ? 'ADMIN ' : 'AUTH  '} ${route.permissions.map(permissionLabel).join(' | ') || '(none)'}`;
       return `${route.method.padEnd(6)} ${route.path.padEnd(48)} ${access}`;
     })
     .join('\n');

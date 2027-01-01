@@ -12,7 +12,9 @@ function setup(existing: any = null) {
       return data;
     }),
   };
-  return { service: new SiteConfigService(repo), saved, repo };
+  repo.manager = { transaction: (cb: any) => cb({ save: repo.save, remove: repo.remove }) };
+  const audit: any = { record: jest.fn(async () => undefined) };
+  return { service: new SiteConfigService(repo, audit), saved, repo, audit };
 }
 
 describe('SiteConfigService.upsert', () => {

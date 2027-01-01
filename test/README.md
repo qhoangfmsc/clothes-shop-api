@@ -76,7 +76,7 @@ Trạng thái: **Có** = đã có test cover luồng · **Unit** = chỉ có uni
 
 | Module | Luồng | Tầng | File | Trạng thái |
 |---|---|---|---|---|
-| auth / guard (mọi route) | Ma trận cho cả 98 route: không/rỗng/sai scheme credential → 401; token sai secret, hết hạn, loại refresh, user không tồn tại, user disabled → 401; không quyền / đủ mọi quyền trừ quyền cần → 403 (9001); đúng một trong các quyền cần → qua guard; admin không cần quyền → qua guard; user mặc định trên `/api/admin/**` → 403; route public vào được không token và với token rác | Flow | `flows/access/access-matrix.flow.ts` | Có |
+| auth / guard (mọi route) | Ma trận cho mọi route: không/rỗng/sai scheme credential → 401; token sai secret, hết hạn, loại refresh, user không tồn tại, user disabled → 401; không quyền / đủ mọi quyền trừ quyền cần → 403 (9001); đúng một trong các quyền cần → qua guard; admin không cần quyền → qua guard; trên `/api/admin/**` user mặc định và user đủ mọi quyền → 403, token admin chưa qua 2FA → 401; route public vào được không token và với token rác | Flow | `flows/access/access-matrix.flow.ts` | Có |
 | auth / guard | Không token → 401; thiếu quyền → 403 trên `GET /api/orders` | Flow | `flows/order-payment/checkout-and-pay.flow.ts` | Có |
 | order (lỗi) | Đơn lạ → 404/1301; địa chỉ người khác → 2101; giỏ rỗng 1309; mục giỏ lạ 1308; sản phẩm disabled 1310; huỷ không còn pending 1311; đã bị huỷ 1312 | Flow | `flows/order-payment/order-errors.flow.ts` | Có |
 | cart (lỗi) | Chưa có giỏ 2001; dòng lạ/của giỏ khác 2002; thêm sản phẩm disabled 2003 | Flow | `flows/cart/cart-errors.flow.ts` | Có |
@@ -108,11 +108,13 @@ Trạng thái: **Có** = đã có test cover luồng · **Unit** = chỉ có uni
 | order (admin) | Danh sách (sắp xếp, tìm, trang vượt cuối, validation), chi tiết, status body sai | Flow | `flows/order/order-admin.flow.ts` | Có (batch 05) |
 | order (admin) | Đổi trạng thái đơn theo bảng chuyển (pending → … → completed), chuyển sai → 1302, trạng thái cuối, trạng thái không tồn tại | Flow | `flows/order-payment/order-status.flow.ts` | Có |
 | auth | Đăng nhập Google (Google giả ở biên; access token sai audience bị từ chối), tạo/cập nhật user, refresh token (2202), đăng xuất thu hồi token (`tokenVersion`: access/refresh bị từ chối, user khác không ảnh hưởng, đăng nhập lại, lặp lại, đồng thời, `CK_users_token_version`), `me`, danh sách permission, 401/403 của guard | Flow | `flows/auth/auth.flow.ts` | Có (batch 20) |
+| auth (2FA admin) | Mã qua email, dùng một lần, hết hạn, khoá sau 5 lần sai (đồng thời), gửi lại, trần đăng nhập/giờ, gửi mail lỗi | Flow | `flows/auth/two-factor.flow.ts` | Có |
+| audit | Đổi giá, tỷ giá, khoá/đổi quyền user, hoàn tiền sinh đúng nhật ký; thao tác bị từ chối không sinh | Flow | `flows/audit/audit-log.flow.ts` | Có |
 | user (admin) | Danh sách, chi tiết, sửa `role`/`status`/`permissions` (hiệu lực ngay, tự sửa 1402, 1401) | Flow | `flows/user/user.flow.ts` | Có (batch 20–21) |
 | cart | Xem giỏ (Vnd/Usd, giá hiện tại), thêm (cộng dồn, size/màu, 1001/2003/1303), đổi số lượng, xoá dòng, xoá sạch, validation từng field | Flow | `flows/cart/cart.flow.ts` | Có (batch 08) |
 | wishlist | Thêm (idempotent, 404 / 1001), danh sách (chỉ của mình, Vnd/Usd), kiểm tra, bỏ (idempotent), dọn khi xoá sản phẩm | Flow | `flows/wishlist/wishlist.flow.ts` | Có (batch 19) |
 | media (admin) | Ping, danh sách thư viện (chỉ `LIBRARY`), upload (key an toàn, loại theo byte, lỗi storage 1601/1605/1606, 413), xoá (storage trước rồi mới dòng DB, 1604) | Flow | `flows/media/media.flow.ts` | Có (batch 24) |
-| pending-count | Số việc chờ theo quyền, khớp `total` của các danh sách, giảm khi xử lý xong | Flow | `flows/pending-count/pending-count.flow.ts` | Có (batch 24) |
+| pending-count | Số việc chờ (chỉ admin), khớp `total` của các danh sách, giảm khi xử lý xong | Flow | `flows/pending-count/pending-count.flow.ts` | Có (batch 24) |
 | health | `GET /` và `GET /health` (cả khi DB lỗi), trường `commit` theo `RENDER_GIT_COMMIT` | Flow | `flows/health/health.flow.ts` | Có (batch 25) |
 | rate limit (kho Redis dùng chung) | Hai instance cộng dồn một bộ đếm, đếm đồng thời chính xác, tách theo throttler/tracker, hết hạn sau cửa sổ, không để khoá vô hạn, Redis không với tới thì đếm in-memory không ném lỗi (cần Redis test cổng 56379) | Flow | `flows/rate-limit/rate-limit-redis.flow.ts` | Có |
 | migration | Hai runner khởi động đồng thời trên DB trống: đủ migration, không trùng; chạy lại là no-op; khoá nhả khi migration lỗi; runner thứ hai chờ khi khoá đang bị giữ | Flow | `flows/migration/migration-lock.flow.ts` (DB tạm `clothes_shop_lock_test`) | Có |
@@ -128,6 +130,9 @@ Trạng thái: **Có** = đã có test cover luồng · **Unit** = chỉ có uni
 | common | `common/dto/list-query.dto.spec.ts` (ép chuẩn list cho mọi `*-query.dto.ts`), `common/dto/update-dto.spec.ts` (mọi cặp `Create<X>Dto`/`Update<X>Dto`: không khoá "ma", giữ ràng buộc của create), `common/base/provided-fields.util.spec.ts`, `common/base/db-error.util.spec.ts`, `common/utils/rate-limit.config.spec.ts` + `common/guards/rate-limit.guard.spec.ts`, `core/env.validation.spec.ts` + `core/core.module.spec.ts` (app từ chối khởi động khi cấu hình production sai), `common/filter/exception.filter.spec.ts` (lưới an toàn lỗi toàn vẹn DB), `common/utils/money.util.spec.ts`, `common/base/lock.util.spec.ts`, `common/architecture/architecture.spec.ts` (luật kiến trúc: hướng phụ thuộc, vòng module, export thừa, exception thô, kích thước service, cell), `common/utils/rate-limit.storage.spec.ts` (Redis storage, fallback, factory), `common/middleware/request-log.middleware.spec.ts` (log request: trường cố định, không lộ query, mức theo status, bỏ qua probe), `common/architecture/conventions.spec.ts` (convention: tên file + hậu tố vai trò, tên class, DTO trong `dtos/`, controller không chạm DB, không exception HTTP thô, không `console.*`, không `process.env` trong module) |
 | tools | `tools/impact.spec.ts` (đồ thị module từ import, gắn flow với module qua route, báo cáo ảnh hưởng; kiểm trên repo thật), `tools/check-docs.spec.ts` (D1–D9 + repo thật không có vấn đề), `tools/check-change.spec.ts` (C1–C3, trailer miễn) |
 | auth | `modules/auth/auth.service.spec.ts`, `modules/auth/auth.util.spec.ts`, `modules/auth/google-auth.service.spec.ts` |
+| mail | `modules/mail/mail.service.spec.ts`, `modules/auth/two-factor-mail.util.spec.ts` |
+| auth (2FA) | `modules/auth/two-factor.util.spec.ts` |
+| user | `modules/user/user-audit.util.spec.ts` |
 | cart | `modules/cart/cart.service.spec.ts` |
 | collection | `modules/collection/collection.service.spec.ts` |
 | currency | `modules/currency/currency.service.spec.ts` |
