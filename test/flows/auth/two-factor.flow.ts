@@ -1,11 +1,11 @@
 import { OAuth2Client } from 'google-auth-library';
-import { type Builders, createBuilders, createTestApp, fakeGmail, type TestApp, truncateAll } from '../../support';
+import { type Builders, createBuilders, createTestApp, fakeMail, type TestApp, truncateAll } from '../../support';
 
-/** Đăng nhập 2 bước của admin (spec auth/0005). Google và Gmail được giả ở biên. */
+/** Đăng nhập 2 bước của admin (spec auth/0005). Google và dịch vụ mail được giả ở biên. */
 describe('Flow: admin two-factor login', () => {
   let t: TestApp;
   let b: Builders;
-  let mail: ReturnType<typeof fakeGmail>;
+  let mail: ReturnType<typeof fakeMail>;
   let admin: Awaited<ReturnType<Builders['admin']>>;
 
   beforeAll(async () => {
@@ -17,7 +17,7 @@ describe('Flow: admin two-factor login', () => {
     jest
       .spyOn(OAuth2Client.prototype, 'verifyIdToken')
       .mockResolvedValue({ getPayload: () => ({ email: admin.email, name: 'Boss', sub: 'g-boss' }) } as never);
-    mail = fakeGmail();
+    mail = fakeMail();
   });
   afterEach(async () => {
     jest.restoreAllMocks();

@@ -2,6 +2,7 @@
 
 > Module: `auth` (+ `audit`, `mail` mới) · Trạng thái: Implemented · Ngày: 2026-12-31
 > Trạng thái: Draft → Approved → Implemented (hoặc Superseded bởi NNNN)
+> Nhà cung cấp mail đã thay ở [mail/0001](../mail/0001-resend-provider.md).
 
 ## 1. Bối cảnh & vấn đề
 

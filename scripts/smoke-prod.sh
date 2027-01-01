@@ -31,8 +31,7 @@ prod_env() {
     JWT_SECRET="smoke-secret-smoke-secret-smoke-secret-0123456789" \
     GOOGLE_CLIENT_ID="smoke-client-id" SEPAY_WEBHOOK_SECRET="smoke-webhook-secret" \
     SEPAY_RECEIVING_ACCOUNT="0000000000" CORS_ORIGINS="https://example.com" \
-    GMAIL_CLIENT_ID="smoke-mail-client" GMAIL_CLIENT_SECRET="smoke-mail-secret" \
-    GMAIL_REFRESH_TOKEN="smoke-mail-refresh" GMAIL_SENDER="smoke@example.com" \
+    RESEND_API_KEY="smoke-mail-key" SYSTEM_MAIL="smoke@example.com" \
     RENDER_GIT_COMMIT="$SMOKE_COMMIT" "$@"
 }
 

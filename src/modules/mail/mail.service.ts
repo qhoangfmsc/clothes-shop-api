@@ -2,51 +2,39 @@ import { throwAppError } from '@common/exceptions/app.exception';
 import { EMailErrorCode } from '@common/exceptions/error-codes';
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { buildRawMessage, type MailMessage } from './gmail-message.util';
 
-const TOKEN_URL = 'https://oauth2.googleapis.com/token';
-const SEND_URL = 'https://gmail.googleapis.com/gmail/v1/users/me/messages/send';
+const SEND_URL = 'https://api.resend.com/emails';
 const TIMEOUT_MS = 10_000;
 
-/** Adapter: phần còn lại của app chỉ biết `send`; Gmail API (HTTPS, vì Render free chặn SMTP) nằm trong file này */
+export interface MailMessage {
+  to: string;
+  subject: string;
+  text: string;
+}
+
+/** Adapter: phần còn lại của app chỉ biết `send`; Resend (HTTPS, vì Render free chặn SMTP) nằm trong file này */
 @Injectable()
 export class MailService {
   private readonly logger = new Logger(MailService.name);
 
   constructor(private readonly configService: ConfigService) {}
 
-  async send(message: MailMessage): Promise<void> {
-    const [clientId, clientSecret, refreshToken, sender] = [
-      'GMAIL_CLIENT_ID',
-      'GMAIL_CLIENT_SECRET',
-      'GMAIL_REFRESH_TOKEN',
-      'GMAIL_SENDER',
-    ].map((key) => this.configService.get<string>(key, ''));
-    if (!clientId || !clientSecret || !refreshToken || !sender) this.fail('Gmail is not configured');
+  async send({ to, subject, text }: MailMessage): Promise<void> {
+    const apiKey = this.configService.get<string>('RESEND_API_KEY', '');
+    const from = this.configService.get<string>('SYSTEM_MAIL', '');
+    if (!apiKey || !from) this.fail('Mail is not configured');
 
     try {
-      const token = await this.post(TOKEN_URL, {
-        body: new URLSearchParams({
-          client_id: clientId,
-          client_secret: clientSecret,
-          refresh_token: refreshToken,
-          grant_type: 'refresh_token',
-        }),
+      const res = await fetch(SEND_URL, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ from, to: [to], subject, text }),
+        signal: AbortSignal.timeout(TIMEOUT_MS),
       });
-      const { access_token: accessToken } = (await token.json()) as { access_token?: string };
-      await this.post(SEND_URL, {
-        headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ raw: buildRawMessage(sender, message) }),
-      });
+      if (!res.ok) throw new Error(`Resend answered ${res.status}`);
     } catch (error) {
       this.fail((error as Error).message);
     }
-  }
-
-  private async post(url: string, init: RequestInit): Promise<Response> {
-    const res = await fetch(url, { ...init, method: 'POST', signal: AbortSignal.timeout(TIMEOUT_MS) });
-    if (!res.ok) throw new Error(`${new URL(url).host} answered ${res.status}`);
-    return res;
   }
 
   private fail(reason: string): never {

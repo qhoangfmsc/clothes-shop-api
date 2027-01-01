@@ -1,17 +1,17 @@
 # mail (`src/modules/mail`)
 
-> Cập nhật lần cuối: 2026-12-31
+> Cập nhật lần cuối: 2027-01-01
 
 ## 1. Tổng quan
 
-Gửi email thuần văn bản qua Gmail API (HTTPS). Không có API và không có bảng.
+Gửi email thuần văn bản qua Resend API (HTTPS). Không có API và không có bảng.
 
 | Mục | Giá trị |
 |---|---|
 | Thư mục | `src/modules/mail` |
 | Route prefix | không có |
 | Bảng DB | không có |
-| Module phụ thuộc | Gmail API, Google OAuth2 token endpoint |
+| Module phụ thuộc | Resend API |
 | Export | `MailService` |
 
 ## 2. Mục đích & nghiệp vụ phục vụ
@@ -36,32 +36,30 @@ Không có bảng.
 
 ### 4.3 Validation (3 tầng)
 
-- Header bị bỏ ký tự xuống dòng (`buildRawMessage`) để không chèn được header.
+- Nội dung gửi dạng JSON nên không có header thư tự ghép.
 
 ### 4.4 Luồng xử lý & quy tắc nghiệp vụ
 
-1. Đổi `GMAIL_REFRESH_TOKEN` lấy access token (`oauth2.googleapis.com/token`).
-2. `POST gmail.googleapis.com/gmail/v1/users/me/messages/send` với MIME base64url. Mỗi request timeout 10 giây, không retry.
+1. `POST api.resend.com/emails` với `{ from: SYSTEM_MAIL, to, subject, text }`, Bearer `RESEND_API_KEY`. Timeout 10 giây, không retry.
+2. Mọi mail hệ thống gửi từ `SYSTEM_MAIL`; hộp thư nhận trả lời nằm ở Zoho Mail.
 
 ### 4.5 Error code
 
 | Code | Tên | Khi nào |
 |---|---|---|
-| 2301 | `EMailErrorCode.MAIL_SEND_FAILED` (503) | Thiếu cấu hình, token bị từ chối, Gmail trả lỗi hoặc không tới được |
+| 2301 | `EMailErrorCode.MAIL_SEND_FAILED` (503) | Thiếu cấu hình, key bị từ chối, Resend trả lỗi (kể cả hết hạn mức) hoặc không tới được |
 
 ### 4.6 Phụ thuộc & cấu hình
 
-`GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN` (scope `gmail.send`), `GMAIL_SENDER`. Bắt buộc ở production.
-
-Lấy refresh token: trong Google Cloud bật Gmail API; đặt OAuth consent screen ở trạng thái "In production" (ở "Testing" token hết hạn sau 7 ngày); tạo OAuth client loại Web với redirect URI `https://developers.google.com/oauthplayground`; ở OAuth Playground bật "Use your own OAuth credentials", cấp scope `https://www.googleapis.com/auth/gmail.send` bằng hộp thư gửi, đổi code lấy refresh token.
+`RESEND_API_KEY`, `SYSTEM_MAIL`. Bắt buộc ở production. Domain của `SYSTEM_MAIL` phải được xác minh trên Resend (bản ghi DNS, giữ nguyên MX của Zoho). Gói free: 100 thư/ngày, 3.000 thư/tháng.
 
 ### 4.7 Test
 
-`gmail-message.util.spec.ts`, `mail.service.spec.ts` (`fetch` giả). Flow 2FA giả Gmail bằng `test/support/mail.ts`.
+`mail.service.spec.ts` (`fetch` giả). Flow 2FA giả Resend bằng `test/support/mail.ts`.
 
 ### 4.8 Lưu ý hiện trạng
 
-- Dev chưa cấu hình Gmail thì đăng nhập admin trả 503 / 2301.
+- Dev chưa cấu hình mail thì đăng nhập admin trả 503 / 2301.
 - Render free chặn cổng SMTP nên không dùng SMTP.
 
 ### 4.9 Thiết kế & pattern

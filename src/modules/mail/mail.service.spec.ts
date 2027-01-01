@@ -8,19 +8,15 @@ const failed = { status: 503, response: { errorCode: 2301 } };
 describe('MailService', () => {
   afterEach(() => jest.restoreAllMocks());
 
-  it('exchanges the refresh token, then sends with the access token', async () => {
-    const fetch = jest
-      .spyOn(globalThis, 'fetch')
-      .mockResolvedValueOnce(new Response(JSON.stringify({ access_token: 'at' })))
-      .mockResolvedValueOnce(new Response('{}'));
+  it('posts the message to Resend with the API key and the system sender', async () => {
+    const fetch = jest.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}'));
 
     await new MailService(config('x')).send(message);
 
-    expect(fetch.mock.calls.map(([url]) => String(url))).toEqual([
-      'https://oauth2.googleapis.com/token',
-      'https://gmail.googleapis.com/gmail/v1/users/me/messages/send',
-    ]);
-    expect(fetch.mock.calls[1][1]?.headers).toMatchObject({ Authorization: 'Bearer at' });
+    const [url, init] = fetch.mock.calls[0];
+    expect(String(url)).toBe('https://api.resend.com/emails');
+    expect(init?.headers).toMatchObject({ Authorization: 'Bearer x' });
+    expect(JSON.parse(String(init?.body))).toEqual({ from: 'x', to: ['a@b.com'], subject: 's', text: 't' });
   });
 
   it('answers 503 / 2301 when not configured, without calling out', async () => {
